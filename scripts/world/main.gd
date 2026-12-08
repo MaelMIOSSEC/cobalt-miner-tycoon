@@ -1,72 +1,238 @@
+class_name MainWorld
 extends Node3D
 
-const HERBE: Color = Color(0.20, 0.52, 0.22)
-const ROCHE: Color = Color(0.40, 0.39, 0.36)
+## Scène principale : orchestre le terrain Marching Cubes, la forêt,
+## les minerais/coffres souterrains, l'avant-poste, l'éclairage, le joueur et l'UI.
 
-@onready var ground: MeshInstance3D = $World/Ground
-@onready var camera: Camera3D = $Camera3D
-@onready var sun: DirectionalLight3D = $DirectionalLight3D
-@onready var hud_margin: MarginContainer = $HUD/MarginContainer
-@onready var stock_label: Label = $HUD/MarginContainer/VBoxContainer/StockLabel
-@onready var extract_button: Button = $HUD/MarginContainer/VBoxContainer/ExtractButton
-@onready var drill_button: Button = $HUD/MarginContainer/VBoxContainer/DrillButton
+const MINING_DRONE_SCENE: PackedScene = preload("res://scenes/entities/mining_drone.tscn")
 
-var ground_material: StandardMaterial3D
+@onready var world_environment: WorldEnvironment = $WorldEnvironment
+@onready var sun_light: DirectionalLight3D = $SunLight
+@onready var lighting_manager: LightingManager = $LightingManager
+@onready var terrain_manager: TerrainManager = $TerrainManager
+@onready var surface_forest: SurfaceForest = $SurfaceForest
+@onready var resource_spawner: ResourceSpawner = $ResourceSpawner
+@onready var torches_container: Node3D = $Torches
+@onready var entities_container: Node3D = $Entities
+@onready var drones_container: Node3D = $Drones
+@onready var outpost: Outpost = $Outpost
+@onready var player: PlayerController = $Player
+@onready var hud: HUD = $HUD
+@onready var shop_ui: ShopUI = $ShopUI
+
+var _current_target_prompt: String = ""
+var _active_drones: Array[MiningDrone] = []
 
 
 func _ready() -> void:
-	_configurer_sol()
-	_configurer_camera()
-	_configurer_lumiere()
-	hud_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hud_margin.add_theme_constant_override("margin_left", 24)
-	hud_margin.add_theme_constant_override("margin_top", 24)
-	hud_margin.add_theme_constant_override("margin_right", 24)
-	hud_margin.add_theme_constant_override("margin_bottom", 24)
+	_ensure_input_actions()
 
-	extract_button.text = "Extraire Cobalt"
-	drill_button.text = "Acheter Foreuse"
-	extract_button.pressed.connect(_on_extract_pressed)
-	drill_button.pressed.connect(_on_drill_pressed)
-	GameManager.game_state_changed.connect(_refresh_hud)
-	_refresh_hud()
+	# Place l'avant-poste sur le plateau aplati
+	var outpost_y: float = terrain_manager.get_surface_height(
+		GameConfig.OUTPOST_POSITION.x,
+		GameConfig.OUTPOST_POSITION.z
+	)
+	outpost.position = Vector3(GameConfig.OUTPOST_POSITION.x, outpost_y, GameConfig.OUTPOST_POSITION.z)
+
+	# Génère la forêt procédurale sur le relief
+	surface_forest.build_forest(terrain_manager)
+
+	# Place le joueur dans la clairière face au comptoir
+	player.position = _get_surface_spawn_pos()
+	player.rotation.y = 0.0
+	player.set_terrain_manager(terrain_manager)
+	player.set_resource_spawner(resource_spawner)
+	player.set_torch_container(torches_container)
+	player.set_entities_container(entities_container)
+
+	# Initialise les ressources souterraines (Fer, Or, Cobalt, Diamant, Coffres)
+	resource_spawner.setup(terrain_manager, player)
+
+	# Initialise la transition dynamique d'obscurité en profondeur
+	lighting_manager.setup(world_environment, sun_light, player, terrain_manager)
+
+	# Connexion des signaux
+	player.dig_feedback.connect(_on_feedback)
+	player.cursor_mode_changed.connect(_on_cursor_mode_changed)
+	player.recall_progress_changed.connect(_on_recall_progress_changed)
+	player.emergency_recall_triggered.connect(_perform_emergency_recall)
+	player.target_prompt_changed.connect(_on_target_prompt_changed)
+
+	resource_spawner.resource_feedback.connect(_on_feedback)
+	GameState.drones_changed.connect(_on_drones_changed)
+	_sync_drones()
+
+	outpost.player_entered_zone.connect(_refresh_prompt)
+	outpost.player_exited_zone.connect(_refresh_prompt)
+	outpost.recharge_zone_entered.connect(_on_recharge_zone_entered)
+	outpost.shop_interaction_requested.connect(_open_outpost_shop)
+
+	shop_ui.shop_closed.connect(_on_shop_closed)
+	shop_ui.transaction_feedback.connect(_on_shop_transaction)
+
+	hud.resume_requested.connect(_on_resume_requested)
+	hud.recall_requested.connect(_perform_emergency_recall)
 
 
-func _configurer_sol() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(30.0, 30.0)
-	ground.mesh = plane
+func _process(delta: float) -> void:
+	var surface_y: float = terrain_manager.get_surface_height(player.global_position.x, player.global_position.z)
+	var layer_id: int = terrain_manager.get_layer_at(player.global_position)
+	hud.update_depth(player.global_position.y, surface_y, layer_id)
 
-	ground_material = StandardMaterial3D.new()
-	ground_material.albedo_color = HERBE
-	ground.material_override = ground_material
-
-
-func _configurer_camera() -> void:
-	camera.position = Vector3(0.0, 20.0, 20.0)
-	camera.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
-	camera.current = true
+	var is_recharging: bool = player.jetpack.update_recharge(delta, outpost.is_player_in_recharge_zone)
+	hud.set_recharging(is_recharging)
 
 
-func _configurer_lumiere() -> void:
-	sun.rotation_degrees = Vector3(-50.0, -30.0, 0.0)
-	sun.shadow_enabled = true
+func _unhandled_input(event: InputEvent) -> void:
+	if player.is_ui_open:
+		return
+	if event.is_action_pressed("interact") and outpost.is_player_in_zone and player.is_mouse_captured():
+		outpost.interact()
+		get_viewport().set_input_as_handled()
 
 
-func _on_extract_pressed() -> void:
-	GameManager.extraire_par_clic()
+func _get_surface_spawn_pos() -> Vector3:
+	var spawn_x: float = GameConfig.PLAYER_SPAWN_XZ.x
+	var spawn_z: float = GameConfig.PLAYER_SPAWN_XZ.y
+	var spawn_y: float = terrain_manager.get_surface_height(spawn_x, spawn_z)
+	return Vector3(spawn_x, spawn_y + 0.25, spawn_z)
 
 
-func _on_drill_pressed() -> void:
-	GameManager.acheter_foreuse()
+func _perform_emergency_recall() -> void:
+	var safe_pos: Vector3 = Vector3(
+		GameConfig.OUTPOST_POSITION.x,
+		terrain_manager.get_surface_height(GameConfig.OUTPOST_POSITION.x, GameConfig.OUTPOST_POSITION.z + 4.5) + 0.35,
+		GameConfig.OUTPOST_POSITION.z + 4.5
+	)
+	player.teleport_to_surface(safe_pos)
+	var lost_value: int = GameState.apply_emergency_recall_penalty()
+	player.is_ui_open = false
+	shop_ui.visible = false
+	player.set_mouse_captured(true)
+	if lost_value > 0:
+		hud.show_feedback("Rappel d'urgence : retour en surface (sac vidé : -$%d)" % lost_value, true, 3.2)
+	else:
+		hud.show_feedback("Rappel d'urgence : retour devant le comptoir !", false, 2.5)
 
 
-func _refresh_hud() -> void:
-	stock_label.text = "Cobalt : %d\nForeuses : %d\nProduction : %.1f / s" % [
-		int(GameManager.cobalt),
-		GameManager.nombre_foreuses,
-		GameManager.get_production_par_seconde()
-	]
-	drill_button.disabled = GameManager.cobalt < float(GameManager.get_cout_foreuse())
-	drill_button.text = "Acheter Foreuse (%d)" % GameManager.get_cout_foreuse()
-	ground_material.albedo_color = HERBE.lerp(ROCHE, GameManager.taux_destruction)
+func _open_outpost_shop() -> void:
+	if player.is_ui_open:
+		return
+	player.is_ui_open = true
+	player.set_mouse_captured(false)
+	hud.set_pause_visible(false)
+	hud.set_interact_prompt("")
+	shop_ui.open_shop()
+
+
+func _on_shop_closed() -> void:
+	player.is_ui_open = false
+	player.set_mouse_captured(true)
+	_refresh_prompt()
+
+
+func _on_shop_transaction(message: String) -> void:
+	hud.show_feedback(message, false, 2.4)
+
+
+func _on_resume_requested() -> void:
+	player.set_mouse_captured(true)
+
+
+func _on_feedback(message: String, is_warning: bool) -> void:
+	hud.show_feedback(message, is_warning, 2.4)
+
+
+func _on_cursor_mode_changed(captured: bool) -> void:
+	hud.set_pause_visible(not captured and not player.is_ui_open)
+
+
+func _on_recall_progress_changed(ratio: float) -> void:
+	hud.set_recall_progress(ratio)
+
+
+func _on_target_prompt_changed(prompt: String) -> void:
+	_current_target_prompt = prompt
+	_refresh_prompt()
+
+
+func _refresh_prompt() -> void:
+	if player.is_ui_open:
+		hud.set_interact_prompt("")
+		return
+	if not _current_target_prompt.is_empty():
+		hud.set_interact_prompt(_current_target_prompt)
+	elif outpost.is_player_in_zone:
+		hud.set_interact_prompt("[E] Comptoir d'avant-poste (Vente & Boutique)")
+	else:
+		hud.set_interact_prompt("")
+
+
+func _on_recharge_zone_entered() -> void:
+	var refilled_torches: bool = GameState.refill_torches()
+	if refilled_torches:
+		hud.show_feedback("Torches rechargées à %d / %d !" % [GameState.torches, GameState.get_max_torches()], false, 1.8)
+
+
+func _on_drones_changed(_count: int, _reserve_value: int) -> void:
+	_sync_drones()
+
+
+func _sync_drones() -> void:
+	while _active_drones.size() < GameState.drone_count:
+		var idx: int = _active_drones.size()
+		var drone: MiningDrone = MINING_DRONE_SCENE.instantiate() as MiningDrone
+		drones_container.add_child(drone)
+		var angle: float = float(idx) * 1.25
+		drone.global_position = player.global_position + Vector3(cos(angle) * 2.2, 2.4, sin(angle) * 2.2)
+		drone.setup(idx, terrain_manager, resource_spawner, player)
+		drone.drone_harvested.connect(_on_drone_harvested)
+		_active_drones.append(drone)
+
+
+func _on_drone_harvested(message: String) -> void:
+	hud.show_feedback(message, false, 2.0)
+
+
+func _ensure_input_actions() -> void:
+	var key_bindings: Dictionary = {
+		"move_forward": [KEY_W, KEY_UP],
+		"move_backward": [KEY_S, KEY_DOWN],
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"jump": [KEY_SPACE],
+		"place_torch": [KEY_F],
+		"toggle_headlamp": [KEY_L],
+		"interact": [KEY_E],
+		"throw_dynamite": [KEY_G],
+		"surface_recall": [KEY_R],
+		"pause": [KEY_ESCAPE],
+	}
+
+	for action_name: String in key_bindings.keys():
+		if not InputMap.has_action(action_name):
+			InputMap.add_action(action_name)
+		if InputMap.action_get_events(action_name).is_empty():
+			var keys: Array = key_bindings[action_name]
+			for key_code: int in keys:
+				var ev: InputEventKey = InputEventKey.new()
+				ev.physical_keycode = key_code as Key
+				InputMap.action_add_event(action_name, ev)
+
+	if not InputMap.has_action("dig"):
+		InputMap.add_action("dig")
+	if InputMap.action_get_events("dig").is_empty():
+		var dig_ev: InputEventMouseButton = InputEventMouseButton.new()
+		dig_ev.button_index = MOUSE_BUTTON_LEFT
+		InputMap.action_add_event("dig", dig_ev)
+
+	if InputMap.has_action("place_torch"):
+		var has_rmb: bool = false
+		for existing: InputEvent in InputMap.action_get_events("place_torch"):
+			if existing is InputEventMouseButton and (existing as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+				has_rmb = true
+				break
+		if not has_rmb:
+			var rmb_ev: InputEventMouseButton = InputEventMouseButton.new()
+			rmb_ev.button_index = MOUSE_BUTTON_RIGHT
+			InputMap.action_add_event("place_torch", rmb_ev)

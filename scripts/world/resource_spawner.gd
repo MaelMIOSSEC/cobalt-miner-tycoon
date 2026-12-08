@@ -1,0 +1,344 @@
+class_name ResourceSpawner
+extends Node3D
+
+## Génère de façon procédurale et déterministe les filons de minerais
+## (Fer, Or, Cobalt, Diamant) et les coffres au trésor enfouis par chunk,
+## les révèle lorsque le terrain autour est creusé et gère leur collecte.
+
+signal resource_feedback(message: String, is_warning: bool)
+
+const ORE_SCENE: PackedScene = preload("res://scenes/world/ore_node.tscn")
+const CHEST_SCENE: PackedScene = preload("res://scenes/world/treasure_chest.tscn")
+
+const PROBE_OFFSETS: Array[Vector3] = [
+	Vector3(0.55, 0.0, 0.0),
+	Vector3(-0.55, 0.0, 0.0),
+	Vector3(0.0, 0.55, 0.0),
+	Vector3(0.0, -0.55, 0.0),
+	Vector3(0.0, 0.0, 0.55),
+	Vector3(0.0, 0.0, -0.55),
+]
+
+var _terrain: TerrainManager
+var _player: Node3D
+var _ore_materials: Dictionary = {} # OreType -> StandardMaterial3D
+var _populated_chunks: Dictionary = {} # Vector3i -> true
+var _chunk_ores: Dictionary = {} # Vector3i -> Array[OreNode]
+var _chunk_chests: Dictionary = {} # Vector3i -> Array[TreasureChest]
+var _full_warn_cooldown: float = 0.0
+
+
+func setup(terrain: TerrainManager, player: Node3D) -> void:
+	_terrain = terrain
+	_player = player
+	_setup_shared_materials()
+
+	# Peuple les chunks déjà créés au démarrage
+	for coord: Vector3i in _terrain.get_loaded_chunk_coords():
+		_populate_chunk(coord)
+
+	if not _terrain.chunk_created.is_connected(_on_chunk_created):
+		_terrain.chunk_created.connect(_on_chunk_created)
+	if not _terrain.terrain_modified.is_connected(_on_terrain_modified):
+		_terrain.terrain_modified.connect(_on_terrain_modified)
+
+
+func _process(delta: float) -> void:
+	if _full_warn_cooldown > 0.0:
+		_full_warn_cooldown -= delta
+
+
+func _setup_shared_materials() -> void:
+	for ore_type: int in OreData.ALL_TYPES:
+		var spec: Dictionary = OreData.get_spec(ore_type)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = spec["color"] as Color
+		mat.metallic = float(spec["metallic"])
+		mat.roughness = float(spec["roughness"])
+		var em_energy: float = float(spec["emission_energy"])
+		if em_energy > 0.0:
+			mat.emission_enabled = true
+			mat.emission = spec["emission"] as Color
+			mat.emission_energy_multiplier = em_energy
+		_ore_materials[ore_type] = mat
+
+
+func _on_chunk_created(coord: Vector3i) -> void:
+	_populate_chunk(coord)
+
+
+func _populate_chunk(coord: Vector3i) -> void:
+	if _populated_chunks.has(coord) or _terrain == null:
+		return
+	_populated_chunks[coord] = true
+
+	var chunk_origin: Vector3 = Vector3(
+		float(coord.x) * GameConfig.CHUNK_WORLD_SIZE,
+		float(coord.y) * GameConfig.CHUNK_WORLD_SIZE,
+		float(coord.z) * GameConfig.CHUNK_WORLD_SIZE
+	)
+	var chunk_size_m: float = GameConfig.CHUNK_WORLD_SIZE
+	var chunk_mid_y: float = chunk_origin.y + chunk_size_m * 0.5
+
+	# Pas de filons au-dessus de la surface ni sous le socle
+	if chunk_origin.y > 4.0 or chunk_origin.y + chunk_size_m < GameConfig.BEDROCK_Y + 1.0:
+		return
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(hash(Vector4i(coord.x, coord.y, coord.z, GameConfig.WORLD_SEED + 515)))
+
+	# Nombre de filons croissant légèrement dans les grandes profondeurs riches en Cobalt
+	var ore_count: int = 8 if chunk_mid_y > -12.0 else (10 if chunk_mid_y > -35.0 else 13)
+	var ores_in_chunk: Array[OreNode] = []
+	var placed_positions: Array[Vector3] = []
+	var limit: float = GameConfig.PLAYABLE_HALF_EXTENT - 1.6
+
+	for i: int in range(ore_count * 2):
+		if ores_in_chunk.size() >= ore_count:
+			break
+		var pos: Vector3 = chunk_origin + Vector3(
+			rng.randf_range(0.9, chunk_size_m - 0.9),
+			rng.randf_range(0.9, chunk_size_m - 0.9),
+			rng.randf_range(0.9, chunk_size_m - 0.9)
+		)
+		if absf(pos.x) > limit or absf(pos.z) > limit:
+			continue
+		if pos.y <= GameConfig.BEDROCK_Y + 1.2:
+			continue
+		if _terrain.generator.is_outpost_protected(pos):
+			continue
+
+		var surface_y: float = _terrain.get_surface_height(pos.x, pos.z)
+		if pos.y > surface_y - 1.7:
+			continue
+		if _terrain.get_density_at(pos) > -0.25:
+			continue
+
+		var too_close: bool = false
+		for p: Vector3 in placed_positions:
+			if p.distance_squared_to(pos) < 2.6:
+				too_close = true
+				break
+		if too_close:
+			continue
+
+		var ore_type: int = _pick_ore_type_for_depth(pos.y, surface_y, rng)
+		if ore_type < 0:
+			continue
+
+		placed_positions.append(pos)
+		var node: OreNode = ORE_SCENE.instantiate() as OreNode
+		add_child(node)
+		node.global_position = pos
+		node.setup(ore_type, coord, rng.randi(), _ore_materials[ore_type] as StandardMaterial3D)
+		node.ore_collected.connect(_on_ore_collected)
+		ores_in_chunk.append(node)
+
+	if not ores_in_chunk.is_empty():
+		_chunk_ores[coord] = ores_in_chunk
+
+	# Coffres au trésor enfouis (rares, répartis aléatoirement sous terre)
+	if coord.y <= -1 and rng.randf() < 0.22:
+		for attempt: int in range(8):
+			var cpos: Vector3 = chunk_origin + Vector3(
+				rng.randf_range(1.5, chunk_size_m - 1.5),
+				rng.randf_range(1.5, chunk_size_m - 1.5),
+				rng.randf_range(1.5, chunk_size_m - 1.5)
+			)
+			if absf(cpos.x) > limit - 1.0 or absf(cpos.z) > limit - 1.0:
+				continue
+			if cpos.y <= GameConfig.BEDROCK_Y + 2.0:
+				continue
+			if _terrain.generator.is_outpost_protected(cpos):
+				continue
+			var sy: float = _terrain.get_surface_height(cpos.x, cpos.z)
+			if cpos.y > sy - 4.2:
+				continue
+			if _terrain.get_density_at(cpos) > -0.35:
+				continue
+
+			var chest: TreasureChest = CHEST_SCENE.instantiate() as TreasureChest
+			add_child(chest)
+			chest.global_position = cpos
+			chest.setup(coord, rng.randf_range(0.0, TAU))
+			chest.chest_opened.connect(_on_chest_opened)
+			var chests_arr: Array[TreasureChest] = [chest]
+			_chunk_chests[coord] = chests_arr
+			break
+
+
+func _pick_ore_type_for_depth(y: float, surface_y: float, rng: RandomNumberGenerator) -> int:
+	# Distribution pondérée par palier de profondeur (Fer -> Or -> Cobalt -> Diamant)
+	var depth: float = maxf(0.0, surface_y - y)
+	var weights: Dictionary = {}
+	if depth >= 1.5 and y >= -32.0:
+		weights[OreData.OreType.IRON] = lerpf(1.0, 0.25, clampf(depth / 32.0, 0.0, 1.0))
+	if y <= -10.5 and y >= -52.0:
+		weights[OreData.OreType.GOLD] = lerpf(0.55, 0.95, clampf((-y - 10.5) / 20.0, 0.0, 1.0))
+	if y <= -21.0 and y >= -77.5:
+		# Le Cobalt devient de plus en plus dense avec la profondeur
+		weights[OreData.OreType.COBALT] = lerpf(0.45, 2.4, clampf((-y - 21.0) / 52.0, 0.0, 1.0))
+	if y <= -44.0 and y >= -77.5:
+		weights[OreData.OreType.DIAMOND] = lerpf(0.18, 0.65, clampf((-y - 44.0) / 32.0, 0.0, 1.0))
+
+	if weights.is_empty():
+		return -1
+
+	var total_w: float = 0.0
+	for w: Variant in weights.values():
+		total_w += float(w)
+
+	var roll: float = rng.randf_range(0.0, total_w)
+	var acc: float = 0.0
+	for ore_type: int in weights.keys():
+		acc += float(weights[ore_type])
+		if roll <= acc:
+			return ore_type
+	return OreData.OreType.IRON
+
+
+func _on_terrain_modified(world_center: Vector3, radius: float) -> void:
+	var check_r: float = radius + 1.4
+	var c_min: Vector3i = _world_to_chunk(world_center - Vector3.ONE * check_r)
+	var c_max: Vector3i = _world_to_chunk(world_center + Vector3.ONE * check_r)
+	var check_r_sq: float = check_r * check_r
+
+	for cx: int in range(c_min.x, c_max.x + 1):
+		for cy: int in range(c_min.y, c_max.y + 1):
+			for cz: int in range(c_min.z, c_max.z + 1):
+				var coord: Vector3i = Vector3i(cx, cy, cz)
+				_check_chunk_ores(coord, world_center, radius, check_r_sq)
+				_check_chunk_chests(coord, world_center, check_r_sq)
+
+
+func _check_chunk_ores(coord: Vector3i, world_center: Vector3, dig_radius: float, check_r_sq: float) -> void:
+	if not _chunk_ores.has(coord):
+		return
+	var ores: Array = _chunk_ores[coord]
+	var idx: int = ores.size() - 1
+	while idx >= 0:
+		var ore: OreNode = ores[idx] as OreNode
+		if not is_instance_valid(ore) or ore.is_collected:
+			ores.remove_at(idx)
+			idx -= 1
+			continue
+
+		var dist_sq: float = ore.global_position.distance_squared_to(world_center)
+		if dist_sq <= check_r_sq:
+			if not ore.is_revealed and _is_position_exposed(ore.global_position, 0.55):
+				ore.reveal()
+
+			# Si le filon est complètement dégagé dans la sphère de creusage, collecte auto
+			if ore.is_revealed and dist_sq <= (dig_radius + 0.45) * (dig_radius + 0.45):
+				if _terrain.get_density_at(ore.global_position) > 0.12:
+					var status: String = ore.try_collect(_player)
+					if status == "full":
+						_notify_backpack_full()
+					elif status == "collected":
+						ores.remove_at(idx)
+		idx -= 1
+
+
+func _check_chunk_chests(coord: Vector3i, world_center: Vector3, check_r_sq: float) -> void:
+	if not _chunk_chests.has(coord):
+		return
+	var chests: Array = _chunk_chests[coord]
+	for item: Variant in chests:
+		var chest: TreasureChest = item as TreasureChest
+		if not is_instance_valid(chest) or chest.is_revealed:
+			continue
+		if chest.global_position.distance_squared_to(world_center) <= check_r_sq:
+			if _is_position_exposed(chest.global_position + Vector3(0.0, 0.25, 0.0), 0.72):
+				chest.reveal()
+
+
+func _is_position_exposed(pos: Vector3, probe_dist: float) -> bool:
+	if _terrain.get_density_at(pos) > -0.05:
+		return true
+	var scale_ratio: float = probe_dist / 0.55
+	for offset: Vector3 in PROBE_OFFSETS:
+		if _terrain.get_density_at(pos + offset * scale_ratio) > -0.05:
+			return true
+	return false
+
+
+func collect_ores_in_sphere(world_center: Vector3, radius: float, collector: Node3D) -> int:
+	# Utilisé aussi par la dynamite (Jalon 4) pour ramasser les minerais libérés par un cratère
+	var c_min: Vector3i = _world_to_chunk(world_center - Vector3.ONE * (radius + 1.0))
+	var c_max: Vector3i = _world_to_chunk(world_center + Vector3.ONE * (radius + 1.0))
+	var r_sq: float = (radius + 0.6) * (radius + 0.6)
+	var collected_count: int = 0
+
+	for cx: int in range(c_min.x, c_max.x + 1):
+		for cy: int in range(c_min.y, c_max.y + 1):
+			for cz: int in range(c_min.z, c_max.z + 1):
+				var coord: Vector3i = Vector3i(cx, cy, cz)
+				if not _chunk_ores.has(coord):
+					continue
+				var ores: Array = _chunk_ores[coord]
+				var idx: int = ores.size() - 1
+				while idx >= 0:
+					var ore: OreNode = ores[idx] as OreNode
+					if not is_instance_valid(ore) or ore.is_collected:
+						ores.remove_at(idx)
+						idx -= 1
+						continue
+					if ore.global_position.distance_squared_to(world_center) <= r_sq:
+						ore.reveal()
+						var status: String = ore.try_collect(collector)
+						if status == "collected":
+							collected_count += 1
+							ores.remove_at(idx)
+						elif status == "full":
+							_notify_backpack_full()
+					idx -= 1
+	return collected_count
+
+
+func find_nearest_exposed_ore(from_pos: Vector3, max_range: float) -> OreNode:
+	# Utilisé par les drones mineurs autonomes (Jalon 4)
+	var c_min: Vector3i = _world_to_chunk(from_pos - Vector3.ONE * max_range)
+	var c_max: Vector3i = _world_to_chunk(from_pos + Vector3.ONE * max_range)
+	var best: OreNode = null
+	var best_d_sq: float = max_range * max_range
+
+	for cx: int in range(c_min.x, c_max.x + 1):
+		for cy: int in range(c_min.y, c_max.y + 1):
+			for cz: int in range(c_min.z, c_max.z + 1):
+				var coord: Vector3i = Vector3i(cx, cy, cz)
+				if not _chunk_ores.has(coord):
+					continue
+				for item: Variant in _chunk_ores[coord]:
+					var ore: OreNode = item as OreNode
+					if not is_instance_valid(ore) or ore.is_collected or not ore.is_revealed:
+						continue
+					var d_sq: float = from_pos.distance_squared_to(ore.global_position)
+					if d_sq < best_d_sq:
+						best_d_sq = d_sq
+						best = ore
+	return best
+
+
+func _world_to_chunk(pos: Vector3) -> Vector3i:
+	var cs: float = GameConfig.CHUNK_WORLD_SIZE
+	return Vector3i(
+		floori(pos.x / cs),
+		floori(pos.y / cs),
+		floori(pos.z / cs)
+	)
+
+
+func _notify_backpack_full() -> void:
+	if _full_warn_cooldown <= 0.0:
+		resource_feedback.emit("Sac à dos plein ! Remontez vendre vos minerais au comptoir.", true)
+		_full_warn_cooldown = 1.4
+
+
+func _on_ore_collected(ore_type: int, amount: int) -> void:
+	var ore_name: String = OreData.get_ore_name(ore_type)
+	var val: int = OreData.get_value(ore_type) * amount
+	resource_feedback.emit("+%d %s (+$%d)" % [amount, ore_name, val], false)
+
+
+func _on_chest_opened(summary_text: String) -> void:
+	resource_feedback.emit(summary_text, false)

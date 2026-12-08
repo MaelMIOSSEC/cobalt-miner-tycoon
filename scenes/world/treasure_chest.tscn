@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/treasure_chest.gd" id="1_chest"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chest"]
+size = Vector3(0.92, 0.68, 0.62)
+
+[node name="TreasureChest" type="StaticBody3D"]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("1_chest")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="LidPivot" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.27)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+shape = SubResource("BoxShape3D_chest")
+
+[node name="GlowLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+visible = false
+light_color = Color(1, 0.84, 0.38, 1)
+light_energy = 1.35
+omni_range = 4.6
+omni_attenuation = 1.2

@@ -1,0 +1,379 @@
+class_name ShopUI
+extends CanvasLayer
+
+## Interface modale du comptoir d'avant-poste :
+## - Colonne gauche : inventaire détaillé du sac à dos + vente globale ($).
+## - Colonne droite : boutique d'améliorations à coûts exponentiels.
+
+signal shop_closed
+signal transaction_feedback(message: String)
+
+@onready var main_panel: PanelContainer = $Root/CenterContainer/MainPanel
+@onready var money_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/MoneyLabel
+@onready var close_button: Button = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/CloseButton
+
+@onready var bag_weight_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/BagWeightLabel
+@onready var bag_bar: ProgressBar = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/BagBar
+@onready var ore_list_vbox: VBoxContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/OreListVBox
+@onready var drone_reserve_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/DroneReserveLabel
+@onready var sell_all_button: Button = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/SellAllButton
+
+@onready var upgrades_vbox: VBoxContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox/Scroll/UpgradesVBox
+
+var _ore_rows: Dictionary = {} # OreType -> { "count": Label, "subtotal": Label }
+var _upgrade_cards: Dictionary = {} # key -> { "title": Label, "desc": Label, "button": Button }
+var _sell_btn_style: StyleBoxFlat
+
+
+func _ready() -> void:
+	visible = false
+	_apply_theme_styles()
+	_build_ore_rows()
+	_build_upgrade_cards()
+
+	close_button.pressed.connect(close_shop)
+	sell_all_button.pressed.connect(_on_sell_all_pressed)
+
+	GameState.money_changed.connect(func(_m: int) -> void: _refresh_if_open())
+	GameState.backpack_changed.connect(func(_u: int, _c: int, _v: int) -> void: _refresh_if_open())
+	GameState.dynamite_changed.connect(func(_d: int) -> void: _refresh_if_open())
+	GameState.drones_changed.connect(func(_c: int, _r: int) -> void: _refresh_if_open())
+	GameState.equipment_changed.connect(_refresh_if_open)
+
+
+func open_shop() -> void:
+	visible = true
+	refresh()
+
+
+func close_shop() -> void:
+	if not visible:
+		return
+	visible = false
+	shop_closed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("interact"):
+		close_shop()
+		get_viewport().set_input_as_handled()
+
+
+func _refresh_if_open() -> void:
+	if visible:
+		refresh()
+
+
+func refresh() -> void:
+	money_label.text = "Solde : $%d" % GameState.money
+
+	# Sac à dos & Vente (+ Réserve Drones)
+	var used: int = GameState.get_backpack_used_weight()
+	var cap: int = GameState.get_backpack_capacity()
+	var bag_val: int = GameState.get_backpack_total_value()
+	var reserve_val: int = GameState.drone_reserve_value
+	var total_val: int = bag_val + reserve_val
+	bag_weight_label.text = "Sac à dos : %d / %d poids" % [used, cap]
+	bag_bar.max_value = float(cap)
+	bag_bar.value = float(used)
+	drone_reserve_label.text = "Réserve Drones : $%d (%d actifs)" % [reserve_val, GameState.drone_count]
+
+	for ore_type: int in OreData.ALL_TYPES:
+		var count: int = GameState.get_ore_count(ore_type)
+		var sub: int = count * OreData.get_value(ore_type)
+		var row: Dictionary = _ore_rows[ore_type]
+		(row["count"] as Label).text = "x%d" % count
+		(row["subtotal"] as Label).text = "$%d" % sub
+
+	if total_val > 0:
+		sell_all_button.disabled = false
+		sell_all_button.text = "TOUT VENDRE (+$%d)" % total_val
+	else:
+		sell_all_button.disabled = true
+		sell_all_button.text = "Rien à vendre"
+
+	_refresh_upgrade_cards()
+
+
+func _apply_theme_styles() -> void:
+	var panel_style: StyleBoxFlat = StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.08, 0.11, 0.16, 0.96)
+	panel_style.border_color = Color(0.22, 0.56, 0.88, 0.9)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(10)
+	main_panel.add_theme_stylebox_override("panel", panel_style)
+
+	_sell_btn_style = StyleBoxFlat.new()
+	_sell_btn_style.bg_color = Color(0.14, 0.54, 0.28)
+	_sell_btn_style.border_color = Color(0.35, 0.85, 0.52)
+	_sell_btn_style.set_border_width_all(1)
+	_sell_btn_style.set_corner_radius_all(6)
+	sell_all_button.add_theme_stylebox_override("normal", _sell_btn_style)
+
+
+func _build_ore_rows() -> void:
+	for ore_type: int in OreData.ALL_TYPES:
+		var row_panel: PanelContainer = PanelContainer.new()
+		var row_style: StyleBoxFlat = StyleBoxFlat.new()
+		row_style.bg_color = Color(0.12, 0.16, 0.22, 0.9)
+		row_style.set_corner_radius_all(6)
+		row_style.content_margin_left = 10
+		row_style.content_margin_right = 10
+		row_style.content_margin_top = 6
+		row_style.content_margin_bottom = 6
+		row_panel.add_theme_stylebox_override("panel", row_style)
+		ore_list_vbox.add_child(row_panel)
+
+		var hbox: HBoxContainer = HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 10)
+		row_panel.add_child(hbox)
+
+		var swatch: ColorRect = ColorRect.new()
+		swatch.custom_minimum_size = Vector2(16, 16)
+		swatch.color = OreData.get_color(ore_type)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hbox.add_child(swatch)
+
+		var name_lbl: Label = Label.new()
+		name_lbl.text = "%s ($%d, p.%d)" % [
+			OreData.get_ore_name(ore_type),
+			OreData.get_value(ore_type),
+			OreData.get_weight(ore_type),
+		]
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		hbox.add_child(name_lbl)
+
+		var count_lbl: Label = Label.new()
+		count_lbl.text = "x0"
+		count_lbl.custom_minimum_size = Vector2(44, 0)
+		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count_lbl.add_theme_font_size_override("font_size", 14)
+		hbox.add_child(count_lbl)
+
+		var sub_lbl: Label = Label.new()
+		sub_lbl.text = "$0"
+		sub_lbl.custom_minimum_size = Vector2(68, 0)
+		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		sub_lbl.modulate = Color(1.0, 0.88, 0.42)
+		sub_lbl.add_theme_font_size_override("font_size", 14)
+		hbox.add_child(sub_lbl)
+
+		_ore_rows[ore_type] = {
+			"count": count_lbl,
+			"subtotal": sub_lbl,
+		}
+
+
+func _build_upgrade_cards() -> void:
+	_add_upgrade_card("tool_tier", _on_buy_tool_tier)
+	_add_upgrade_card("dig_power", _on_buy_dig_power)
+	_add_upgrade_card("backpack", _on_buy_backpack)
+	_add_upgrade_card("jetpack", _on_buy_jetpack)
+	_add_upgrade_card("lighting", _on_buy_lighting)
+	_add_upgrade_card("dynamite", _on_buy_dynamite)
+	_add_upgrade_card("drone", _on_buy_drone)
+
+
+func _add_upgrade_card(key: String, callback: Callable) -> void:
+	var card: PanelContainer = PanelContainer.new()
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.11, 0.15, 0.21, 0.95)
+	style.border_color = Color(0.20, 0.34, 0.50, 0.8)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	card.add_theme_stylebox_override("panel", style)
+	upgrades_vbox.add_child(card)
+
+	var hbox: HBoxContainer = HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 12)
+	card.add_child(hbox)
+
+	var info_vbox: VBoxContainer = VBoxContainer.new()
+	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_vbox.add_theme_constant_override("separation", 2)
+	hbox.add_child(info_vbox)
+
+	var title_lbl: Label = Label.new()
+	title_lbl.add_theme_font_size_override("font_size", 15)
+	title_lbl.modulate = Color(0.76, 0.92, 1.0)
+	info_vbox.add_child(title_lbl)
+
+	var desc_lbl: Label = Label.new()
+	desc_lbl.add_theme_font_size_override("font_size", 12)
+	desc_lbl.modulate = Color(0.80, 0.85, 0.90)
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_vbox.add_child(desc_lbl)
+
+	var btn: Button = Button.new()
+	btn.custom_minimum_size = Vector2(138, 42)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.pressed.connect(callback)
+	hbox.add_child(btn)
+
+	_upgrade_cards[key] = {
+		"title": title_lbl,
+		"desc": desc_lbl,
+		"button": btn,
+	}
+
+
+func _refresh_upgrade_cards() -> void:
+	# 1. Palier d'outil
+	var c_tier: Dictionary = _upgrade_cards["tool_tier"]
+	if GameState.is_tool_tier_maxed():
+		(c_tier["title"] as Label).text = "Outil : %s (Palier MAX)" % GameState.get_tool_name()
+		(c_tier["desc"] as Label).text = ToolTierData.get_tier_description(GameState.tool_tier)
+		_set_card_button(c_tier["button"] as Button, 0, true)
+	else:
+		var next_tier: int = GameState.tool_tier + 1
+		var next_name: String = ToolTierData.get_tier_name(next_tier)
+		(c_tier["title"] as Label).text = "Évolution Outil : %s -> %s" % [GameState.get_tool_name(), next_name]
+		(c_tier["desc"] as Label).text = ToolTierData.get_tier_description(next_tier)
+		_set_card_button(c_tier["button"] as Button, GameState.get_next_tool_tier_cost(), false)
+
+	# 2. Puissance / Rayon de minage
+	var c_pow: Dictionary = _upgrade_cards["dig_power"]
+	(c_pow["title"] as Label).text = "Vitesse & Rayon de minage (Niv. %d / %d)" % [GameState.dig_power_level, GameState.MAX_DIG_POWER_LEVEL]
+	(c_pow["desc"] as Label).text = "Rayon actuel : %.2f m — Augmente le volume creusé et la cadence." % GameState.get_dig_radius()
+	_set_card_button(c_pow["button"] as Button, GameState.get_dig_power_cost(), GameState.is_dig_power_maxed())
+
+	# 3. Sac à dos
+	var c_bag: Dictionary = _upgrade_cards["backpack"]
+	if GameState.is_backpack_maxed():
+		(c_bag["title"] as Label).text = "Sac à dos (Niv. MAX — %d poids)" % GameState.get_backpack_capacity()
+		(c_bag["desc"] as Label).text = "Capacité maximale atteinte."
+		_set_card_button(c_bag["button"] as Button, 0, true)
+	else:
+		var next_cap: int = GameState.get_backpack_capacity_for_level(GameState.backpack_level + 1)
+		(c_bag["title"] as Label).text = "Sac à dos (Niv. %d / %d)" % [GameState.backpack_level, GameState.MAX_BACKPACK_LEVEL]
+		(c_bag["desc"] as Label).text = "Capacité de transport : %d -> %d poids." % [GameState.get_backpack_capacity(), next_cap]
+		_set_card_button(c_bag["button"] as Button, GameState.get_backpack_upgrade_cost(), false)
+
+	# 4. Jetpack
+	var c_jet: Dictionary = _upgrade_cards["jetpack"]
+	if GameState.is_jetpack_maxed():
+		(c_jet["title"] as Label).text = "Jetpack (Niv. MAX — %d carburant)" % int(GameState.get_max_fuel())
+		(c_jet["desc"] as Label).text = "Propulsion maximale atteinte."
+		_set_card_button(c_jet["button"] as Button, 0, true)
+	else:
+		var next_fuel: int = int(GameState.get_max_fuel_for_level(GameState.jetpack_level + 1))
+		(c_jet["title"] as Label).text = "Jetpack (Niv. %d / %d)" % [GameState.jetpack_level, GameState.MAX_JETPACK_LEVEL]
+		(c_jet["desc"] as Label).text = "Carburant : %d -> %d et poussée verticale accrue." % [int(GameState.get_max_fuel()), next_fuel]
+		_set_card_button(c_jet["button"] as Button, GameState.get_jetpack_upgrade_cost(), false)
+
+	# 5. Éclairage & Lampe frontale
+	var c_light: Dictionary = _upgrade_cards["lighting"]
+	if GameState.is_lighting_maxed():
+		(c_light["title"] as Label).text = "Éclairage & Lampe (Niv. MAX)"
+		(c_light["desc"] as Label).text = "Portée lampe : %.0f m | Torches max : %d." % [GameState.get_headlamp_range(), GameState.get_max_torches()]
+		_set_card_button(c_light["button"] as Button, 0, true)
+	elif not GameState.is_headlamp_unlocked():
+		(c_light["title"] as Label).text = "Débloquer Lampe frontale [L]"
+		(c_light["desc"] as Label).text = "Faisceau directionnel sur casque (18 m) + capacité torches (%d -> %d)." % [
+			GameState.get_max_torches(),
+			GameState.get_max_torches_for_level(1),
+		]
+		_set_card_button(c_light["button"] as Button, GameState.get_lighting_upgrade_cost(), false)
+	else:
+		var next_l: int = GameState.lighting_level + 1
+		(c_light["title"] as Label).text = "Lampe frontale & Torches (Niv. %d / %d)" % [GameState.lighting_level, GameState.MAX_LIGHTING_LEVEL]
+		(c_light["desc"] as Label).text = "Portée : %.0f m -> %.0f m, intensité accrue et %d torches max." % [
+			GameState.get_headlamp_range(),
+			GameState.get_headlamp_range_for_level(next_l),
+			GameState.get_max_torches_for_level(next_l),
+		]
+		_set_card_button(c_light["button"] as Button, GameState.get_lighting_upgrade_cost(), false)
+
+	# 6. Dynamite (consommable)
+	var c_dyn: Dictionary = _upgrade_cards["dynamite"]
+	var dyn_maxed: bool = GameState.dynamite_count >= GameState.MAX_DYNAMITE
+	(c_dyn["title"] as Label).text = "Dynamite [G] — Pack x%d (Stock : %d / %d)" % [
+		GameState.DYNAMITE_PACK_SIZE,
+		GameState.dynamite_count,
+		GameState.MAX_DYNAMITE,
+	]
+	(c_dyn["desc"] as Label).text = "Explose après 2 s en creusant un large cratère sphérique et libère les minerais."
+	_set_card_button(c_dyn["button"] as Button, GameState.DYNAMITE_PACK_COST, dyn_maxed)
+
+	# 7. Drones mineurs autonomes
+	var c_drone: Dictionary = _upgrade_cards["drone"]
+	if GameState.is_drones_maxed():
+		(c_drone["title"] as Label).text = "Drones mineurs autonomes (%d / %d — MAX)" % [GameState.drone_count, GameState.MAX_DRONES]
+		(c_drone["desc"] as Label).text = "Flotte complète déployée autour de vous."
+		_set_card_button(c_drone["button"] as Button, 0, true)
+	else:
+		(c_drone["title"] as Label).text = "Drone mineur autonome (%d / %d)" % [GameState.drone_count, GameState.MAX_DRONES]
+		(c_drone["desc"] as Label).text = "Vole avec vous dans les galeries, mine parois et filons et alimente votre sac/réserve."
+		_set_card_button(c_drone["button"] as Button, GameState.get_next_drone_cost(), false)
+
+
+func _set_card_button(btn: Button, cost: int, is_maxed: bool) -> void:
+	if is_maxed:
+		btn.text = "MAX"
+		btn.disabled = true
+	else:
+		btn.text = "Acheter ($%d)" % cost
+		btn.disabled = GameState.money < cost
+
+
+func _on_sell_all_pressed() -> void:
+	var earned: int = GameState.sell_all_backpack()
+	if earned > 0:
+		transaction_feedback.emit("Vente effectuée : +$%d !" % earned)
+		refresh()
+
+
+func _on_buy_tool_tier() -> void:
+	if GameState.buy_next_tool_tier():
+		transaction_feedback.emit("Nouvel outil débloqué : %s !" % GameState.get_tool_name())
+		refresh()
+
+
+func _on_buy_dig_power() -> void:
+	if GameState.buy_dig_power_upgrade():
+		transaction_feedback.emit("Minage amélioré (Niv. %d) !" % GameState.dig_power_level)
+		refresh()
+
+
+func _on_buy_backpack() -> void:
+	if GameState.buy_backpack_upgrade():
+		transaction_feedback.emit("Sac à dos agrandi (%d poids) !" % GameState.get_backpack_capacity())
+		refresh()
+
+
+func _on_buy_jetpack() -> void:
+	if GameState.buy_jetpack_upgrade():
+		transaction_feedback.emit("Jetpack amélioré (Niv. %d) !" % GameState.jetpack_level)
+		refresh()
+
+
+func _on_buy_lighting() -> void:
+	var was_locked: bool = not GameState.is_headlamp_unlocked()
+	if GameState.buy_lighting_upgrade():
+		if was_locked:
+			transaction_feedback.emit("Lampe frontale débloquée ! Activez-la avec [L].")
+		else:
+			transaction_feedback.emit("Éclairage amélioré (Niv. %d) !" % GameState.lighting_level)
+		refresh()
+
+
+func _on_buy_dynamite() -> void:
+	if GameState.buy_dynamite_pack():
+		transaction_feedback.emit("+%d Dynamites achetées (Stock : %d) ! Lancez avec [G]." % [
+			GameState.DYNAMITE_PACK_SIZE,
+			GameState.dynamite_count,
+		])
+		refresh()
+
+
+func _on_buy_drone() -> void:
+	if GameState.buy_mining_drone():
+		transaction_feedback.emit("Drone mineur #%d déployé !" % GameState.drone_count)
+		refresh()

@@ -1,0 +1,14 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/mining_drone.gd" id="1_drone"]
+
+[node name="MiningDrone" type="Node3D"]
+script = ExtResource("1_drone")
+
+[node name="BodyPivot" type="Node3D" parent="."]
+
+[node name="HaloLight" type="OmniLight3D" parent="."]
+light_color = Color(0.28, 0.78, 1, 1)
+light_energy = 1.15
+omni_range = 5.5
+omni_attenuation = 1.2

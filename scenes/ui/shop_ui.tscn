@@ -1,0 +1,162 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/shop_ui.gd" id="1_shop"]
+
+[node name="ShopUI" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_shop")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.72)
+
+[node name="CenterContainer" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainPanel" type="PanelContainer" parent="Root/CenterContainer"]
+custom_minimum_size = Vector2(940, 560)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/CenterContainer/MainPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
+
+[node name="MainVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "COMPTOIR D'AVANT-POSTE — MINE DE COBALT"
+
+[node name="MoneyLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+layout_mode = 2
+modulate = Color(1, 0.88, 0.36, 1)
+theme_override_font_sizes/font_size = 22
+text = "Solde : $0"
+
+[node name="CloseButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+custom_minimum_size = Vector2(128, 36)
+layout_mode = 2
+text = "Fermer [Échap]"
+
+[node name="Divider" type="HSeparator" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="Body" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="SellPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body"]
+custom_minimum_size = Vector2(330, 0)
+layout_mode = 2
+
+[node name="SellMargin" type="MarginContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="SellVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+layout_mode = 2
+modulate = Color(0.65, 0.92, 0.78, 1)
+theme_override_font_sizes/font_size = 17
+text = "VENTE DES MINERAIS"
+
+[node name="BagWeightLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Sac à dos : 0 / 15 poids"
+
+[node name="BagBar" type="ProgressBar" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 15.0
+show_percentage = false
+
+[node name="OreListVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="DroneReserveLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+layout_mode = 2
+modulate = Color(0.45, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "Réserve Drones : $0"
+
+[node name="SellAllButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Sac vide"
+
+[node name="ServiceHint" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+layout_mode = 2
+modulate = Color(0.62, 0.85, 0.95, 0.85)
+theme_override_font_sizes/font_size = 12
+text = "Carburant jetpack et torches rechargés gratuitement en surface."
+autowrap_mode = 3
+
+[node name="UpgradePanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="UpgradeMargin" type="MarginContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="UpgradeVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox"]
+layout_mode = 2
+modulate = Color(0.62, 0.86, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "BOUTIQUE D'AMÉLIORATIONS"
+
+[node name="Scroll" type="ScrollContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="UpgradesVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
