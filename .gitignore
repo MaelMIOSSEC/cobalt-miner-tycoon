@@ -1,16 +1,27 @@
-# Godot 4+ specific ignores
+# Godot 4 editor cache and imported files
 .godot/
 .nomedia
-
-# Godot-specific ignores
 .import/
+
+# Export configuration and credentials
 export.cfg
 export_credentials.cfg
+# Keep export_presets.cfg tracked when sharing export settings; remove it from
+# version control manually if it contains private signing credentials.
 
 # Imported translations (automatically generated from CSV files)
 *.translation
 
-# Mono-specific ignores
+# Godot .NET / Mono
 .mono/
 data_*/
 mono_crash.*.json
+
+# Local editor, OS, and temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.swp
+*~
