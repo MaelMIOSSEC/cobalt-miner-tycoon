@@ -79,7 +79,7 @@ text = "Outil : Pelle (Palier 1 | Niv. 1)"
 layout_mode = 2
 modulate = Color(0.82, 0.88, 0.94, 0.85)
 theme_override_font_sizes/font_size = 11
-text = "ZQSD: Bouger | Clic G: Creuser | F/Clic D: Torche | L: Lampe | G: Dynamite | V: Caméra | E: Interagir | R: Rappel"
+text = "ZQSD: Bouger | Clic G: Creuser | B / 1-6: Construire | F/Clic D: Torche | L: Lampe | G: Dynamite | V: Caméra | E: Boutique | R: Rappel"
 
 [node name="TopRightPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
@@ -182,8 +182,8 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -270.0
-offset_top = -108.0
+offset_left = -305.0
+offset_top = -152.0
 offset_right = -18.0
 offset_bottom = -18.0
 grow_horizontal = 0

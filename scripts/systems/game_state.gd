@@ -12,13 +12,18 @@ signal headlamp_changed(unlocked: bool, enabled: bool, level: int)
 signal dynamite_changed(count: int)
 signal robots_changed(active_count: int, max_count: int, total_earnings: int)
 signal robot_sale_credited(robot_id: int, items_sold: int, earned_value: int)
+signal automation_changed(drills_placed: int, drills_stock: int, max_drills: int, conveyors_placed: int, conveyors_stock: int, total_earnings: int)
+signal automation_sale_credited(ore_type: int, earned_value: int)
 signal equipment_changed
 
+const AUTOMATION_CONFIG: Script = preload("res://scripts/data/automation_config.gd")
 const MAX_DIG_POWER_LEVEL: int = 10
 const MAX_BACKPACK_LEVEL: int = 9
 const MAX_JETPACK_LEVEL: int = 8
 const MAX_LIGHTING_LEVEL: int = 6
 const MAX_ROBOTS: int = RobotConfig.MAX_ROBOTS
+const MAX_DRILLS: int = 3
+const MAX_CONVEYORS: int = 80
 const DYNAMITE_PACK_SIZE: int = 3
 const DYNAMITE_PACK_COST: int = 45
 const MAX_DYNAMITE: int = 30
@@ -36,6 +41,11 @@ var jetpack_level: int = 1
 var lighting_level: int = 0 # 0=torches seules, 1+=lampe frontale débloquée & améliorée
 var dynamite_count: int = 0
 var robot_count: int = 0
+var drill_inventory: int = 0
+var drills_placed: int = 0
+var conveyor_inventory: int = 0
+var conveyors_placed: int = 0
+var automation_total_earnings: int = 0
 
 var fuel: float = 100.0
 var torches: int = 12
@@ -196,6 +206,141 @@ func credit_robot_sale(robot_id: int, items_sold: int, earned_value: int) -> voi
 	add_money(earned_value)
 	robots_changed.emit(robot_count, MAX_ROBOTS, robot_total_earnings)
 	robot_sale_credited.emit(robot_id, items_sold, earned_value)
+
+
+# --- Foreuses verticales (limite stricte : 3 max) & Tapis roulants modulaires ---
+func get_total_drills_owned() -> int:
+	return drills_placed + drill_inventory
+
+
+func is_drills_maxed() -> bool:
+	return get_total_drills_owned() >= MAX_DRILLS
+
+
+func get_next_drill_cost() -> int:
+	return int(AUTOMATION_CONFIG.call("get_next_drill_cost", get_total_drills_owned()))
+
+
+func buy_vertical_drill() -> Dictionary:
+	if get_total_drills_owned() >= MAX_DRILLS:
+		return {
+			"ok": false,
+			"reason": "limit_reached",
+			"message": "Limite atteinte : %d / %d foreuses verticales maximum !" % [get_total_drills_owned(), MAX_DRILLS],
+		}
+	var cost: int = get_next_drill_cost()
+	if not spend_money(cost):
+		return {
+			"ok": false,
+			"reason": "insufficient_funds",
+			"message": "Fonds insuffisants ($%d requis pour une foreuse verticale)." % cost,
+		}
+	drill_inventory += 1
+	_emit_automation_changed()
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "Foreuse verticale achetée (Stock : %d | Total : %d / %d) — Appuyez sur [B] pour poser !" % [
+			drill_inventory,
+			get_total_drills_owned(),
+			MAX_DRILLS,
+		],
+	}
+
+
+func can_place_drill() -> bool:
+	return drill_inventory > 0 and drills_placed < MAX_DRILLS
+
+
+func consume_drill_for_placement() -> bool:
+	if not can_place_drill():
+		return false
+	drill_inventory -= 1
+	drills_placed += 1
+	_emit_automation_changed()
+	return true
+
+
+func reclaim_placed_drill() -> void:
+	if drills_placed <= 0:
+		return
+	drills_placed -= 1
+	drill_inventory += 1
+	_emit_automation_changed()
+
+
+func get_total_conveyors_owned() -> int:
+	return conveyors_placed + conveyor_inventory
+
+
+func is_conveyors_maxed() -> bool:
+	return get_total_conveyors_owned() >= MAX_CONVEYORS
+
+
+func buy_conveyor_pack() -> Dictionary:
+	var pack_size: int = int(AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_SIZE"))
+	var pack_cost: int = int(AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_COST"))
+	if get_total_conveyors_owned() >= MAX_CONVEYORS:
+		return {
+			"ok": false,
+			"reason": "limit_reached",
+			"message": "Limite de tapis atteinte (%d / %d max)." % [get_total_conveyors_owned(), MAX_CONVEYORS],
+		}
+	if not spend_money(pack_cost):
+		return {
+			"ok": false,
+			"reason": "insufficient_funds",
+			"message": "Fonds insuffisants ($%d requis pour %d tapis roulants)." % [pack_cost, pack_size],
+		}
+	var add_count: int = mini(pack_size, MAX_CONVEYORS - get_total_conveyors_owned())
+	conveyor_inventory += add_count
+	_emit_automation_changed()
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "+%d Tapis roulants achetés (Stock : %d) — Appuyez sur [B] pour poser !" % [add_count, conveyor_inventory],
+	}
+
+
+func can_place_conveyor() -> bool:
+	return conveyor_inventory > 0 and conveyors_placed < MAX_CONVEYORS
+
+
+func consume_conveyor_for_placement() -> bool:
+	if not can_place_conveyor():
+		return false
+	conveyor_inventory -= 1
+	conveyors_placed += 1
+	_emit_automation_changed()
+	return true
+
+
+func reclaim_placed_conveyor() -> void:
+	if conveyors_placed <= 0:
+		return
+	conveyors_placed -= 1
+	conveyor_inventory += 1
+	_emit_automation_changed()
+
+
+func credit_automation_sale(ore_type: int, earned_value: int) -> void:
+	if earned_value <= 0:
+		return
+	automation_total_earnings += earned_value
+	add_money(earned_value)
+	_emit_automation_changed()
+	automation_sale_credited.emit(ore_type, earned_value)
+
+
+func _emit_automation_changed() -> void:
+	automation_changed.emit(
+		drills_placed,
+		drill_inventory,
+		MAX_DRILLS,
+		conveyors_placed,
+		conveyor_inventory,
+		automation_total_earnings
+	)
 
 
 func _emit_backpack_changed() -> void:

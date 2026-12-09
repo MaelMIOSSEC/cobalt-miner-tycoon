@@ -5,6 +5,8 @@ extends Node3D
 ## les minerais/coffres souterrains, l'avant-poste, l'éclairage, le joueur et l'UI.
 
 const MINING_ROBOT_SCENE: PackedScene = preload("res://scenes/entities/mining_robot.tscn")
+const AUTOMATION_MANAGER_SCRIPT: Script = preload("res://scripts/systems/automation_manager.gd")
+const BUILD_PLACEMENT_SCRIPT: Script = preload("res://scripts/systems/build_placement_controller.gd")
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun_light: DirectionalLight3D = $SunLight
@@ -22,6 +24,8 @@ const MINING_ROBOT_SCENE: PackedScene = preload("res://scenes/entities/mining_ro
 
 var _current_target_prompt: String = ""
 var _active_robots: Array[MiningRobot] = []
+var _automation_manager: Node3D
+var _build_controller: Node3D
 
 
 func _ready() -> void:
@@ -47,6 +51,21 @@ func _ready() -> void:
 
 	# Initialise les ressources souterraines (Fer, Or, Cobalt, Diamant, Coffres)
 	resource_spawner.setup(terrain_manager, player)
+
+	# Initialise les foreuses verticales (max 3), tapis roulants modulaires et pose manuelle
+	_automation_manager = AUTOMATION_MANAGER_SCRIPT.new() as Node3D
+	_automation_manager.name = "AutomationManager"
+	add_child(_automation_manager)
+	_automation_manager.call("setup", terrain_manager, resource_spawner, outpost)
+	_automation_manager.connect("automation_feedback", _on_feedback)
+
+	_build_controller = BUILD_PLACEMENT_SCRIPT.new() as Node3D
+	_build_controller.name = "BuildPlacementController"
+	add_child(_build_controller)
+	_build_controller.call("setup", player, terrain_manager, outpost, _automation_manager)
+	_build_controller.connect("build_feedback", _on_feedback)
+	_build_controller.connect("build_mode_changed", _on_build_mode_changed)
+	player.set_build_controller(_build_controller)
 
 	# Initialise la transition dynamique d'obscurité en profondeur
 	lighting_manager.setup(world_environment, sun_light, player, terrain_manager)
@@ -119,6 +138,8 @@ func _perform_emergency_recall() -> void:
 func _open_outpost_shop() -> void:
 	if player.is_ui_open:
 		return
+	if is_instance_valid(_build_controller):
+		_build_controller.call("exit_build_mode")
 	player.is_ui_open = true
 	player.set_mouse_captured(false)
 	hud.set_pause_visible(false)
@@ -142,6 +163,10 @@ func _on_resume_requested() -> void:
 
 func _on_feedback(message: String, is_warning: bool) -> void:
 	hud.show_feedback(message, is_warning, 2.4)
+
+
+func _on_build_mode_changed(active: bool, selected_piece: int) -> void:
+	hud.set_build_mode_status(active, selected_piece)
 
 
 func _on_cursor_mode_changed(captured: bool) -> void:
@@ -216,6 +241,15 @@ func _ensure_input_actions() -> void:
 		"throw_dynamite": [KEY_G],
 		"surface_recall": [KEY_R],
 		"toggle_camera_view": [KEY_V],
+		"toggle_build_mode": [KEY_B],
+		"rotate_build": [KEY_T],
+		"dismantle_build": [KEY_X],
+		"build_slot_1": [KEY_1],
+		"build_slot_2": [KEY_2],
+		"build_slot_3": [KEY_3],
+		"build_slot_4": [KEY_4],
+		"build_slot_5": [KEY_5],
+		"build_slot_6": [KEY_6],
 		"pause": [KEY_ESCAPE],
 	}
 

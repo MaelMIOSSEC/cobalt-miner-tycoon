@@ -41,6 +41,7 @@ func _ready() -> void:
 	GameState.backpack_changed.connect(func(_u: int, _c: int, _v: int) -> void: _refresh_if_open())
 	GameState.dynamite_changed.connect(func(_d: int) -> void: _refresh_if_open())
 	GameState.robots_changed.connect(func(_c: int, _m: int, _e: int) -> void: _refresh_if_open())
+	GameState.automation_changed.connect(func(_dp: int, _ds: int, _md: int, _cp: int, _cs: int, _e: int) -> void: _refresh_if_open())
 	GameState.equipment_changed.connect(_refresh_if_open)
 
 
@@ -107,10 +108,13 @@ func refresh() -> void:
 	bag_weight_label.text = "Sac à dos : %d / %d poids" % [used, cap]
 	bag_bar.max_value = float(cap)
 	bag_bar.value = float(used)
-	drone_reserve_label.text = "Robots IA : %d / %d  |  Ventes auto : $%d" % [
+	drone_reserve_label.text = "Robots IA : %d / %d ($%d)  |  Foreuses : %d / %d ($%d)" % [
 		GameState.robot_count,
 		GameState.MAX_ROBOTS,
 		GameState.robot_total_earnings,
+		GameState.drills_placed,
+		GameState.MAX_DRILLS,
+		GameState.automation_total_earnings,
 	]
 
 	for ore_type: int in OreData.ALL_TYPES:
@@ -208,6 +212,8 @@ func _build_upgrade_cards() -> void:
 	_add_upgrade_card("lighting", _on_buy_lighting)
 	_add_upgrade_card("dynamite", _on_buy_dynamite)
 	_add_upgrade_card("robot", _on_deploy_robot)
+	_add_upgrade_card("vertical_drill", _on_buy_vertical_drill)
+	_add_upgrade_card("conveyor_pack", _on_buy_conveyor_pack)
 
 
 func _add_upgrade_card(key: String, callback: Callable) -> void:
@@ -360,6 +366,53 @@ func _refresh_upgrade_cards() -> void:
 		robot_btn.text = "Déployer ($%d)" % robot_cost
 		robot_btn.disabled = GameState.money < robot_cost
 
+	# 8. Foreuses verticales à poser (plafond strict 3 / 3)
+	var c_drill: Dictionary = _upgrade_cards["vertical_drill"]
+	var drill_btn: Button = c_drill["button"] as Button
+	var owned_drills: int = GameState.get_total_drills_owned()
+	if GameState.is_drills_maxed():
+		(c_drill["title"] as Label).text = "Foreuse verticale (%d / %d — LIMITE MAX)" % [
+			owned_drills,
+			GameState.MAX_DRILLS,
+		]
+		(c_drill["desc"] as Label).text = "Posées : %d | Stock : %d. Plafond strict de %d foreuses atteint. Appuyez sur [B] puis [1] pour poser." % [
+			GameState.drills_placed,
+			GameState.drill_inventory,
+			GameState.MAX_DRILLS,
+		]
+		drill_btn.text = "MAX (%d/%d)" % [owned_drills, GameState.MAX_DRILLS]
+		drill_btn.disabled = false
+	else:
+		var drill_cost: int = GameState.get_next_drill_cost()
+		(c_drill["title"] as Label).text = "Foreuse verticale à poser (%d / %d)" % [
+			owned_drills,
+			GameState.MAX_DRILLS,
+		]
+		(c_drill["desc"] as Label).text = "Extrait automatiquement des minerais en profondeur et les envoie sur vos tapis roulants. Posées : %d | Stock : %d." % [
+			GameState.drills_placed,
+			GameState.drill_inventory,
+		]
+		drill_btn.text = "Acheter ($%d)" % drill_cost
+		drill_btn.disabled = GameState.money < drill_cost
+
+	# 9. Pack de tapis roulants modulaires (pose manuelle avec snap)
+	var c_conv: Dictionary = _upgrade_cards["conveyor_pack"]
+	var conv_btn: Button = c_conv["button"] as Button
+	var pack_size: int = int(GameState.AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_SIZE"))
+	var pack_cost: int = int(GameState.AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_COST"))
+	(c_conv["title"] as Label).text = "Tapis roulants modulaires — Pack x%d (Stock : %d | Posés : %d)" % [
+		pack_size,
+		GameState.conveyor_inventory,
+		GameState.conveyors_placed,
+	]
+	(c_conv["desc"] as Label).text = "À poser à la main [B] : Droit [2], Virages 90° [3/4], Pentes [5/6]. Reliez vos foreuses à la trémie du comptoir."
+	if GameState.is_conveyors_maxed():
+		conv_btn.text = "MAX"
+		conv_btn.disabled = true
+	else:
+		conv_btn.text = "Acheter x%d ($%d)" % [pack_size, pack_cost]
+		conv_btn.disabled = GameState.money < pack_cost
+
 
 func _set_card_button(btn: Button, cost: int, is_maxed: bool) -> void:
 	if is_maxed:
@@ -422,6 +475,20 @@ func _on_buy_dynamite() -> void:
 
 func _on_deploy_robot() -> void:
 	var result: Dictionary = GameState.deploy_mining_robot()
+	var ok: bool = bool(result["ok"])
+	_emit_shop_feedback(String(result["message"]), not ok)
+	refresh()
+
+
+func _on_buy_vertical_drill() -> void:
+	var result: Dictionary = GameState.buy_vertical_drill()
+	var ok: bool = bool(result["ok"])
+	_emit_shop_feedback(String(result["message"]), not ok)
+	refresh()
+
+
+func _on_buy_conveyor_pack() -> void:
+	var result: Dictionary = GameState.buy_conveyor_pack()
 	var ok: bool = bool(result["ok"])
 	_emit_shop_feedback(String(result["message"]), not ok)
 	refresh()

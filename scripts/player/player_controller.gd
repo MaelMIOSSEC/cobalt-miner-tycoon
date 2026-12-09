@@ -32,6 +32,7 @@ var terrain_manager: TerrainManager
 var resource_spawner: ResourceSpawner
 var torch_container: Node3D
 var entities_container: Node3D
+var build_controller: Node
 var is_ui_open: bool = false
 
 var _mouse_captured: bool = true
@@ -108,6 +109,14 @@ func set_entities_container(container: Node3D) -> void:
 	entities_container = container
 
 
+func set_build_controller(controller: Node) -> void:
+	build_controller = controller
+
+
+func _is_build_mode_active() -> bool:
+	return build_controller != null and is_instance_valid(build_controller) and bool(build_controller.call("is_active"))
+
+
 func set_mouse_captured(captured: bool) -> void:
 	_mouse_captured = captured
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
@@ -150,6 +159,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch - mm.relative.y * GameConfig.MOUSE_SENSITIVITY, deg_to_rad(-86.0), deg_to_rad(86.0))
 		head.rotation.x = _pitch
 		return
+
+	if event.is_action_pressed("toggle_build_mode"):
+		if build_controller != null and is_instance_valid(build_controller):
+			build_controller.call("toggle_build_mode")
+		return
+
+	if _handle_build_slot_input(event):
+		return
+
+	if _is_build_mode_active():
+		if event.is_action_pressed("rotate_build"):
+			build_controller.call("rotate_preview", 1)
+			return
+		if event.is_action_pressed("dismantle_build"):
+			build_controller.call("try_dismantle_or_cancel", false)
+			return
+		if event is InputEventMouseButton:
+			var mb_build: InputEventMouseButton = event as InputEventMouseButton
+			if mb_build.pressed:
+				if mb_build.button_index == MOUSE_BUTTON_LEFT:
+					build_controller.call("try_place_current")
+					return
+				elif mb_build.button_index == MOUSE_BUTTON_RIGHT:
+					build_controller.call("try_dismantle_or_cancel", true)
+					return
+				elif mb_build.button_index == MOUSE_BUTTON_WHEEL_UP:
+					build_controller.call("rotate_preview", 1)
+					return
+				elif mb_build.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+					build_controller.call("rotate_preview", -1)
+					return
 
 	if event.is_action_pressed("place_torch"):
 		_try_place_torch()
@@ -215,7 +255,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = lerpf(velocity.x, 0.0, clampf(decel * delta, 0.0, 1.0))
 			velocity.z = lerpf(velocity.z, 0.0, clampf(decel * delta, 0.0, 1.0))
 
-		is_mining_held = Input.is_action_pressed("dig")
+		is_mining_held = Input.is_action_pressed("dig") and not _is_build_mode_active()
 		if is_mining_held:
 			dig_ray.force_raycast_update()
 			if dig_ray.is_colliding():
@@ -396,6 +436,16 @@ func _cleanup_torch_list() -> void:
 func _try_toggle_headlamp() -> void:
 	if not GameState.toggle_headlamp():
 		dig_feedback.emit("Lampe frontale verrouillée — Débloquez-la au comptoir [E].", true)
+
+
+func _handle_build_slot_input(event: InputEvent) -> bool:
+	if build_controller == null or not is_instance_valid(build_controller):
+		return false
+	for slot_idx: int in range(6):
+		if event.is_action_pressed("build_slot_%d" % (slot_idx + 1)):
+			build_controller.call("select_piece", slot_idx)
+			return true
+	return false
 
 
 func _on_headlamp_changed(_unlocked: bool, _enabled: bool, _level: int) -> void:
