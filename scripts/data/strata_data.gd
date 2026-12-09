@@ -20,18 +20,18 @@ const TOOL_NAMES: Dictionary = {
 	999: "Indestructible",
 }
 
-# Couleurs de base par couche (palette stylisée mate & franche)
-const COLOR_GRASS_A: Color = Color(0.25, 0.59, 0.31)
-const COLOR_GRASS_B: Color = Color(0.42, 0.74, 0.36)
-const COLOR_DIRT_A: Color = Color(0.49, 0.35, 0.23)
-const COLOR_DIRT_B: Color = Color(0.40, 0.28, 0.18)
-const COLOR_LIMESTONE_A: Color = Color(0.56, 0.54, 0.50)
-const COLOR_LIMESTONE_B: Color = Color(0.47, 0.46, 0.43)
-const COLOR_GRANITE_A: Color = Color(0.32, 0.34, 0.39)
-const COLOR_GRANITE_B: Color = Color(0.24, 0.26, 0.31)
-const COLOR_BASALT_A: Color = Color(0.15, 0.20, 0.30)
-const COLOR_BASALT_B: Color = Color(0.11, 0.15, 0.24)
-const COLOR_BEDROCK: Color = Color(0.08, 0.09, 0.11)
+# Couleurs de base par couche (palette naturelle réaliste et sobre, sans teintes flashy)
+const COLOR_GRASS_A: Color = Color(0.18, 0.26, 0.14)
+const COLOR_GRASS_B: Color = Color(0.27, 0.35, 0.18)
+const COLOR_DIRT_A: Color = Color(0.32, 0.25, 0.19)
+const COLOR_DIRT_B: Color = Color(0.24, 0.19, 0.14)
+const COLOR_LIMESTONE_A: Color = Color(0.48, 0.46, 0.43)
+const COLOR_LIMESTONE_B: Color = Color(0.40, 0.39, 0.36)
+const COLOR_GRANITE_A: Color = Color(0.28, 0.29, 0.33)
+const COLOR_GRANITE_B: Color = Color(0.22, 0.23, 0.27)
+const COLOR_BASALT_A: Color = Color(0.15, 0.18, 0.24)
+const COLOR_BASALT_B: Color = Color(0.11, 0.13, 0.19)
+const COLOR_BEDROCK: Color = Color(0.08, 0.09, 0.10)
 
 # Seuils de profondeur (en mètres, Y négatif sous la surface)
 const DIRT_MAX_DEPTH: float = -12.0

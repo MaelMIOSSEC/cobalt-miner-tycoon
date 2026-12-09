@@ -2,7 +2,7 @@ class_name TerrainChunk
 extends StaticBody3D
 
 ## Représente un chunk Marching Cubes de 12×12×12 cellules (grille de 13×13×13 densités),
-## son rendu ArrayMesh (couleurs de sommets, normales par facette) et sa collision trimesh.
+## son rendu ArrayMesh lissé (normales de gradient interpolées par sommet, couleurs douces) et sa collision trimesh.
 
 const CHUNK_SIZE: int = GameConfig.CHUNK_SIZE
 const GRID_SIZE: int = GameConfig.GRID_SIZE
@@ -126,10 +126,18 @@ func rebuild_mesh() -> void:
 	# Buffers réutilisés par cellule (zéro allocation en boucle serrée)
 	var c_val: PackedFloat32Array = PackedFloat32Array()
 	c_val.resize(8)
+	var c_wear: PackedFloat32Array = PackedFloat32Array()
+	c_wear.resize(8)
 	var c_pos: PackedVector3Array = PackedVector3Array()
 	c_pos.resize(8)
+	var c_norm: PackedVector3Array = PackedVector3Array()
+	c_norm.resize(8)
 	var edge_verts: PackedVector3Array = PackedVector3Array()
 	edge_verts.resize(12)
+	var edge_norms: PackedVector3Array = PackedVector3Array()
+	edge_norms.resize(12)
+	var edge_cols: PackedColorArray = PackedColorArray()
+	edge_cols.resize(12)
 
 	var vs: float = VOXEL_SIZE
 	var origin: Vector3 = world_origin
@@ -197,6 +205,15 @@ func rebuild_mesh() -> void:
 				c_val[6] = d6
 				c_val[7] = d7
 
+				c_wear[0] = wear[x + y0z0]
+				c_wear[1] = wear[x1 + y0z0]
+				c_wear[2] = wear[x1 + y0z1]
+				c_wear[3] = wear[x + y0z1]
+				c_wear[4] = wear[x + y1z0]
+				c_wear[5] = wear[x1 + y1z0]
+				c_wear[6] = wear[x1 + y1z1]
+				c_wear[7] = wear[x + y1z1]
+
 				var fx0: float = float(x) * vs
 				var fx1: float = float(x1) * vs
 				c_pos[0] = Vector3(fx0, fy0, fz0)
@@ -208,6 +225,18 @@ func rebuild_mesh() -> void:
 				c_pos[6] = Vector3(fx1, fy1, fz1)
 				c_pos[7] = Vector3(fx0, fy1, fz1)
 
+				# Normales lissées par gradient de densité aux 8 coins de la cellule active
+				var y1_i: int = y + 1
+				var z1_i: int = z + 1
+				c_norm[0] = _calc_gradient_normal(x, y, z)
+				c_norm[1] = _calc_gradient_normal(x1, y, z)
+				c_norm[2] = _calc_gradient_normal(x1, y, z1_i)
+				c_norm[3] = _calc_gradient_normal(x, y, z1_i)
+				c_norm[4] = _calc_gradient_normal(x, y1_i, z)
+				c_norm[5] = _calc_gradient_normal(x1, y1_i, z)
+				c_norm[6] = _calc_gradient_normal(x1, y1_i, z1_i)
+				c_norm[7] = _calc_gradient_normal(x, y1_i, z1_i)
+
 				for e: int in range(12):
 					if (edge_mask & (1 << e)) != 0:
 						var ia: int = edge_a[e]
@@ -218,45 +247,47 @@ func rebuild_mesh() -> void:
 						var t: float = 0.5
 						if absf(denom) > 0.00001:
 							t = clampf((ISO_LEVEL - va) / denom, 0.0, 1.0)
-						edge_verts[e] = c_pos[ia].lerp(c_pos[ib], t)
+						var ev: Vector3 = c_pos[ia].lerp(c_pos[ib], t)
+						var en: Vector3 = c_norm[ia].lerp(c_norm[ib], t)
+						var en_len_sq: float = en.length_squared()
+						en = (en / sqrt(en_len_sq)) if en_len_sq > 0.00001 else Vector3.UP
+						edge_verts[e] = ev
+						edge_norms[e] = en
 
-				var cell_wear: float = (
-					wear[x + y0z0] + wear[x1 + y0z0] + wear[x1 + y0z1] + wear[x + y0z1] +
-					wear[x + y1z0] + wear[x1 + y1z0] + wear[x1 + y1z1] + wear[x + y1z1]
-				) * 0.125
+						var ew: Vector3 = origin + ev
+						var ec: Color = _generator.get_surface_color(ew, en)
+						var surf_y: float = _generator.get_surface_height(ew.x, ew.z)
+						var depth_exp: float = smoothstep(0.18, 2.35, maxf(0.0, surf_y - ew.y))
+						var interp_wear: float = lerpf(c_wear[ia], c_wear[ib], t)
+						ec.a = clampf(maxf(ec.a, maxf(interp_wear, depth_exp)), 0.0, 1.0)
+						edge_cols[e] = ec
 
 				var tris: Array = tri_table[cube_index]
 				var tri_len: int = tris.size()
 				var i: int = 0
 				while i < tri_len:
-					var v0: Vector3 = edge_verts[int(tris[i])]
-					var v1: Vector3 = edge_verts[int(tris[i + 1])]
-					var v2: Vector3 = edge_verts[int(tris[i + 2])]
+					var e0: int = int(tris[i])
+					var e1: int = int(tris[i + 1])
+					var e2: int = int(tris[i + 2])
 					i += 3
 
-					# Enroulement horaire (CW) Godot 4 : normale sortante = (v2 - v0) × (v1 - v0)
-					var raw_normal: Vector3 = (v2 - v0).cross(v1 - v0)
-					var len_sq: float = raw_normal.length_squared()
-					if len_sq < 0.0000001:
-						continue
-					var n: Vector3 = raw_normal / sqrt(len_sq)
+					var v0: Vector3 = edge_verts[e0]
+					var v1: Vector3 = edge_verts[e1]
+					var v2: Vector3 = edge_verts[e2]
 
-					var centroid_world: Vector3 = origin + (v0 + v1 + v2) * 0.33333334
-					var col: Color = _generator.get_surface_color(centroid_world, n)
-					# Encode l'intensité de destruction [0..1] dans le canal alpha pour le shader stylisé
-					var surface_y: float = _generator.get_surface_height(centroid_world.x, centroid_world.z)
-					var depth_exposed: float = smoothstep(0.18, 2.35, maxf(0.0, surface_y - centroid_world.y))
-					col.a = clampf(maxf(col.a, maxf(cell_wear, depth_exposed)), 0.0, 1.0)
+					# Ignore les triangles dégénérés
+					if (v2 - v0).cross(v1 - v0).length_squared() < 0.0000001:
+						continue
 
 					vertices.append(v0)
 					vertices.append(v1)
 					vertices.append(v2)
-					normals.append(n)
-					normals.append(n)
-					normals.append(n)
-					colors.append(col)
-					colors.append(col)
-					colors.append(col)
+					normals.append(edge_norms[e0])
+					normals.append(edge_norms[e1])
+					normals.append(edge_norms[e2])
+					colors.append(edge_cols[e0])
+					colors.append(edge_cols[e1])
+					colors.append(edge_cols[e2])
 
 	if vertices.is_empty():
 		_clear_mesh()
@@ -275,6 +306,25 @@ func rebuild_mesh() -> void:
 	_collision_shape.shape = array_mesh.create_trimesh_shape()
 	_collision_shape.disabled = false
 	has_geometry = true
+
+
+func _sample_density_extended(lx: int, ly: int, lz: int) -> float:
+	if lx >= 0 and lx < GRID_SIZE and ly >= 0 and ly < GRID_SIZE and lz >= 0 and lz < GRID_SIZE:
+		return densities[lx + ly * GRID_SIZE + lz * GRID_SLICE]
+	var wpos: Vector3 = world_origin + Vector3(float(lx) * VOXEL_SIZE, float(ly) * VOXEL_SIZE, float(lz) * VOXEL_SIZE)
+	return _generator.sample_initial_density(wpos)
+
+
+func _calc_gradient_normal(lx: int, ly: int, lz: int) -> Vector3:
+	# Gradient central de densité (solide < 0 -> air > 0 : normale sortante = +grad)
+	var dx: float = _sample_density_extended(lx + 1, ly, lz) - _sample_density_extended(lx - 1, ly, lz)
+	var dy: float = _sample_density_extended(lx, ly + 1, lz) - _sample_density_extended(lx, ly - 1, lz)
+	var dz: float = _sample_density_extended(lx, ly, lz + 1) - _sample_density_extended(lx, ly, lz - 1)
+	var g: Vector3 = Vector3(dx, dy, dz)
+	var len_sq: float = g.length_squared()
+	if len_sq < 0.000001:
+		return Vector3.UP
+	return g / sqrt(len_sq)
 
 
 func _clear_mesh() -> void:
