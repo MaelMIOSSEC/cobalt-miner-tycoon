@@ -1,28 +1,38 @@
 class_name ShopUI
 extends CanvasLayer
 
-## Interface modale du comptoir d'avant-poste :
-## - Colonne gauche : inventaire détaillé du sac à dos + vente globale ($).
-## - Colonne droite : boutique d'améliorations à coûts exponentiels.
+## Interface modale du comptoir d'avant-poste harmonisée à la charte industrielle :
+## - Colonne gauche : inventaire détaillé du sac à dos, réserve drones et vente globale ($).
+## - Colonne droite : atelier d'améliorations à coûts exponentiels avec codes couleur sémantiques.
 
 signal shop_closed
 signal transaction_feedback(message: String)
 
+@onready var backdrop: ColorRect = $Root/Backdrop
 @onready var main_panel: PanelContainer = $Root/CenterContainer/MainPanel
-@onready var money_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/MoneyLabel
+@onready var eyebrow_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox/Eyebrow
+@onready var title_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox/TitleLabel
+@onready var money_pill: PanelContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/MoneyPill
+@onready var money_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/MoneyPill/MoneyLabel
 @onready var close_button: Button = $Root/CenterContainer/MainPanel/Margin/MainVBox/Header/CloseButton
 
+@onready var sell_panel: PanelContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel
+@onready var sell_section_title: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/SectionTitle
 @onready var bag_weight_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/BagWeightLabel
 @onready var bag_bar: ProgressBar = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/BagBar
 @onready var ore_list_vbox: VBoxContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/OreListVBox
-@onready var drone_reserve_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/DroneReserveLabel
+@onready var drone_reserve_card: PanelContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/DroneReserveCard
+@onready var drone_reserve_label: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/DroneReserveCard/DroneReserveLabel
 @onready var sell_all_button: Button = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/SellAllButton
+@onready var service_hint: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/ServiceHint
 
+@onready var upgrade_panel: PanelContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel
+@onready var upgrade_section_title: Label = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox/SectionTitle
 @onready var upgrades_vbox: VBoxContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox/Scroll/UpgradesVBox
 
-var _ore_rows: Dictionary = {} # OreType -> { "count": Label, "subtotal": Label }
-var _upgrade_cards: Dictionary = {} # key -> { "title": Label, "desc": Label, "button": Button }
-var _sell_btn_style: StyleBoxFlat
+var _ore_rows: Dictionary = {} # OreType -> { "panel": PanelContainer, "count": Label, "subtotal": Label }
+var _upgrade_cards: Dictionary = {} # key -> { "title": Label, "desc": Label, "button": Button, "variant": String }
+var _bag_fill_style: StyleBoxFlat
 
 
 func _ready() -> void:
@@ -44,6 +54,7 @@ func _ready() -> void:
 func open_shop() -> void:
 	visible = true
 	refresh()
+	UIStyle.animate_modal_open(main_panel, backdrop)
 
 
 func close_shop() -> void:
@@ -78,14 +89,30 @@ func refresh() -> void:
 	bag_weight_label.text = "Sac à dos : %d / %d poids" % [used, cap]
 	bag_bar.max_value = float(cap)
 	bag_bar.value = float(used)
+
+	var ratio: float = float(used) / maxf(1.0, float(cap))
+	if ratio >= 0.99:
+		_bag_fill_style.bg_color = UIPalette.URGENT
+		_bag_fill_style.border_color = UIPalette.URGENT_SOFT
+	elif ratio >= 0.75:
+		_bag_fill_style.bg_color = UIPalette.WARNING
+		_bag_fill_style.border_color = UIPalette.AMBER_SOFT
+	else:
+		_bag_fill_style.bg_color = UIPalette.COPPER_BRIGHT
+		_bag_fill_style.border_color = UIPalette.AMBER_WARM
+
 	drone_reserve_label.text = "Réserve Drones : $%d (%d actifs)" % [reserve_val, GameState.drone_count]
 
 	for ore_type: int in OreData.ALL_TYPES:
 		var count: int = GameState.get_ore_count(ore_type)
 		var sub: int = count * OreData.get_value(ore_type)
 		var row: Dictionary = _ore_rows[ore_type]
-		(row["count"] as Label).text = "x%d" % count
-		(row["subtotal"] as Label).text = "$%d" % sub
+		var count_lbl: Label = row["count"] as Label
+		var sub_lbl: Label = row["subtotal"] as Label
+		var row_panel: PanelContainer = row["panel"] as PanelContainer
+		count_lbl.text = "x%d" % count
+		sub_lbl.text = "$%d" % sub
+		row_panel.modulate = Color(1.0, 1.0, 1.0, 1.0) if count > 0 else Color(0.75, 0.73, 0.70, 0.75)
 
 	if total_val > 0:
 		sell_all_button.disabled = false
@@ -98,32 +125,65 @@ func refresh() -> void:
 
 
 func _apply_theme_styles() -> void:
-	var panel_style: StyleBoxFlat = StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.08, 0.11, 0.16, 0.96)
-	panel_style.border_color = Color(0.22, 0.56, 0.88, 0.9)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(10)
-	main_panel.add_theme_stylebox_override("panel", panel_style)
+	var frame: StyleBoxFlat = UIStyle.make_box(
+		UIPalette.SURFACE_PANEL,
+		UIPalette.COPPER_PRIMARY,
+		2,
+		UIPalette.RADIUS_LG,
+		18,
+		0,
+		0
+	)
+	main_panel.add_theme_stylebox_override("panel", frame)
 
-	_sell_btn_style = StyleBoxFlat.new()
-	_sell_btn_style.bg_color = Color(0.14, 0.54, 0.28)
-	_sell_btn_style.border_color = Color(0.35, 0.85, 0.52)
-	_sell_btn_style.set_border_width_all(1)
-	_sell_btn_style.set_corner_radius_all(6)
-	sell_all_button.add_theme_stylebox_override("normal", _sell_btn_style)
+	eyebrow_label.add_theme_color_override("font_color", UIPalette.COPPER_BRIGHT)
+	title_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+
+	money_pill.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_pill_box(UIPalette.SURFACE_INSET, UIPalette.AMBER_WARM, 16, 7)
+	)
+	money_label.add_theme_color_override("font_color", UIPalette.AMBER_WARM)
+
+	var inset_panel: StyleBoxFlat = UIStyle.make_box(
+		UIPalette.SURFACE_INSET,
+		UIPalette.COPPER_BORDER_SOFT,
+		1,
+		UIPalette.RADIUS_MD,
+		0,
+		0,
+		0
+	)
+	sell_panel.add_theme_stylebox_override("panel", inset_panel)
+	upgrade_panel.add_theme_stylebox_override("panel", inset_panel)
+
+	sell_section_title.add_theme_color_override("font_color", UIPalette.SUCCESS_SOFT)
+	upgrade_section_title.add_theme_color_override("font_color", UIPalette.AMBER_WARM)
+	bag_weight_label.add_theme_color_override("font_color", UIPalette.TEXT_SECONDARY)
+
+	_bag_fill_style = UIStyle.make_bar_fill(UIPalette.COPPER_BRIGHT, 4)
+	bag_bar.add_theme_stylebox_override("background", UIStyle.make_bar_bg(4))
+	bag_bar.add_theme_stylebox_override("fill", _bag_fill_style)
+
+	drone_reserve_card.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_card_box(UIPalette.COBALT_ELECTRIC, UIPalette.SURFACE_ELEVATED)
+	)
+	drone_reserve_label.add_theme_color_override("font_color", UIPalette.COBALT_GLOW)
+	service_hint.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+
+	UIStyle.apply_button_variant(close_button, "secondary")
+	UIStyle.apply_button_variant(sell_all_button, "success")
 
 
 func _build_ore_rows() -> void:
 	for ore_type: int in OreData.ALL_TYPES:
+		var ore_col: Color = OreData.get_color(ore_type)
 		var row_panel: PanelContainer = PanelContainer.new()
-		var row_style: StyleBoxFlat = StyleBoxFlat.new()
-		row_style.bg_color = Color(0.12, 0.16, 0.22, 0.9)
-		row_style.set_corner_radius_all(6)
-		row_style.content_margin_left = 10
-		row_style.content_margin_right = 10
-		row_style.content_margin_top = 6
-		row_style.content_margin_bottom = 6
-		row_panel.add_theme_stylebox_override("panel", row_style)
+		row_panel.add_theme_stylebox_override(
+			"panel",
+			UIStyle.make_card_box(ore_col, UIPalette.SURFACE_ELEVATED)
+		)
 		ore_list_vbox.add_child(row_panel)
 
 		var hbox: HBoxContainer = HBoxContainer.new()
@@ -131,89 +191,84 @@ func _build_ore_rows() -> void:
 		row_panel.add_child(hbox)
 
 		var swatch: ColorRect = ColorRect.new()
-		swatch.custom_minimum_size = Vector2(16, 16)
-		swatch.color = OreData.get_color(ore_type)
+		swatch.custom_minimum_size = Vector2(14, 14)
+		swatch.color = ore_col
 		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(swatch)
 
 		var name_lbl: Label = Label.new()
-		name_lbl.text = "%s ($%d, p.%d)" % [
+		name_lbl.text = "%s ($%d • p.%d)" % [
 			OreData.get_ore_name(ore_type),
 			OreData.get_value(ore_type),
 			OreData.get_weight(ore_type),
 		]
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_lbl.add_theme_font_size_override("font_size", 14)
+		name_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 		hbox.add_child(name_lbl)
 
 		var count_lbl: Label = Label.new()
 		count_lbl.text = "x0"
-		count_lbl.custom_minimum_size = Vector2(44, 0)
+		count_lbl.custom_minimum_size = Vector2(42, 0)
 		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		count_lbl.add_theme_font_size_override("font_size", 14)
+		count_lbl.add_theme_color_override("font_color", UIPalette.TEXT_SECONDARY)
 		hbox.add_child(count_lbl)
 
 		var sub_lbl: Label = Label.new()
 		sub_lbl.text = "$0"
 		sub_lbl.custom_minimum_size = Vector2(68, 0)
 		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		sub_lbl.modulate = Color(1.0, 0.88, 0.42)
+		sub_lbl.add_theme_color_override("font_color", UIPalette.AMBER_WARM)
 		sub_lbl.add_theme_font_size_override("font_size", 14)
 		hbox.add_child(sub_lbl)
 
 		_ore_rows[ore_type] = {
+			"panel": row_panel,
 			"count": count_lbl,
 			"subtotal": sub_lbl,
 		}
 
 
 func _build_upgrade_cards() -> void:
-	_add_upgrade_card("tool_tier", _on_buy_tool_tier)
-	_add_upgrade_card("dig_power", _on_buy_dig_power)
-	_add_upgrade_card("backpack", _on_buy_backpack)
-	_add_upgrade_card("jetpack", _on_buy_jetpack)
-	_add_upgrade_card("lighting", _on_buy_lighting)
-	_add_upgrade_card("dynamite", _on_buy_dynamite)
-	_add_upgrade_card("drone", _on_buy_drone)
+	_add_upgrade_card("tool_tier", UIPalette.AMBER_WARM, "primary", _on_buy_tool_tier)
+	_add_upgrade_card("dig_power", UIPalette.COPPER_BRIGHT, "cobalt", _on_buy_dig_power)
+	_add_upgrade_card("backpack", UIPalette.COPPER_PRIMARY, "cobalt", _on_buy_backpack)
+	_add_upgrade_card("jetpack", UIPalette.COBALT_ELECTRIC, "cobalt", _on_buy_jetpack)
+	_add_upgrade_card("lighting", UIPalette.AMBER_SOFT, "cobalt", _on_buy_lighting)
+	_add_upgrade_card("dynamite", UIPalette.URGENT, "danger", _on_buy_dynamite)
+	_add_upgrade_card("drone", UIPalette.COBALT_GLOW, "cobalt", _on_buy_drone)
 
 
-func _add_upgrade_card(key: String, callback: Callable) -> void:
+func _add_upgrade_card(key: String, accent: Color, btn_variant: String, callback: Callable) -> void:
 	var card: PanelContainer = PanelContainer.new()
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.11, 0.15, 0.21, 0.95)
-	style.border_color = Color(0.20, 0.34, 0.50, 0.8)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	card.add_theme_stylebox_override("panel", style)
+	card.add_theme_stylebox_override("panel", UIStyle.make_card_box(accent, UIPalette.SURFACE_ELEVATED))
 	upgrades_vbox.add_child(card)
 
 	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 12)
+	hbox.add_theme_constant_override("separation", 14)
 	card.add_child(hbox)
 
 	var info_vbox: VBoxContainer = VBoxContainer.new()
 	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_vbox.add_theme_constant_override("separation", 2)
+	info_vbox.add_theme_constant_override("separation", 3)
 	hbox.add_child(info_vbox)
 
 	var title_lbl: Label = Label.new()
 	title_lbl.add_theme_font_size_override("font_size", 15)
-	title_lbl.modulate = Color(0.76, 0.92, 1.0)
+	title_lbl.add_theme_color_override("font_color", accent.lerp(UIPalette.TEXT_PRIMARY, 0.45))
 	info_vbox.add_child(title_lbl)
 
 	var desc_lbl: Label = Label.new()
 	desc_lbl.add_theme_font_size_override("font_size", 12)
-	desc_lbl.modulate = Color(0.80, 0.85, 0.90)
+	desc_lbl.add_theme_color_override("font_color", UIPalette.TEXT_SECONDARY)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_vbox.add_child(desc_lbl)
 
 	var btn: Button = Button.new()
-	btn.custom_minimum_size = Vector2(138, 42)
+	btn.custom_minimum_size = Vector2(148, 44)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UIStyle.apply_button_variant(btn, btn_variant)
 	btn.pressed.connect(callback)
 	hbox.add_child(btn)
 
@@ -221,6 +276,7 @@ func _add_upgrade_card(key: String, callback: Callable) -> void:
 		"title": title_lbl,
 		"desc": desc_lbl,
 		"button": btn,
+		"variant": btn_variant,
 	}
 
 
@@ -316,7 +372,7 @@ func _refresh_upgrade_cards() -> void:
 
 func _set_card_button(btn: Button, cost: int, is_maxed: bool) -> void:
 	if is_maxed:
-		btn.text = "MAX"
+		btn.text = "MAX ✓"
 		btn.disabled = true
 	else:
 		btn.text = "Acheter ($%d)" % cost

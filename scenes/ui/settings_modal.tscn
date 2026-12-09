@@ -1,0 +1,286 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/settings_modal.gd" id="1_settings"]
+[ext_resource type="Theme" path="res://ui/cobalt_industrial_theme.tres" id="2_theme"]
+
+[node name="SettingsModal" type="CanvasLayer"]
+layer = 30
+script = ExtResource("1_settings")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Backdrop" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.055, 0.048, 0.044, 0.78)
+
+[node name="CenterContainer" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainPanel" type="PanelContainer" parent="Root/CenterContainer"]
+custom_minimum_size = Vector2(680, 520)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/CenterContainer/MainPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="MainVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="TitleVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Eyebrow" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "CONFIGURATION DU POSTE"
+
+[node name="TitleLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "PARAMÈTRES"
+
+[node name="CloseButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+custom_minimum_size = Vector2(130, 38)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Fermer [Échap]"
+
+[node name="Divider" type="HSeparator" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SectionsVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="AudioPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "AUDIO"
+
+[node name="VolumeRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox/VolumeRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "Volume général"
+
+[node name="VolumeSlider" type="HSlider" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox/VolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+step = 1.0
+value = 85.0
+
+[node name="VolumeValue" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox/VolumeRow"]
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+text = "85 %"
+horizontal_alignment = 2
+
+[node name="MuteRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox/MuteRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Couper le son (Muet)"
+
+[node name="MuteCheck" type="CheckButton" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/AudioPanel/VBox/MuteRow"]
+layout_mode = 2
+
+[node name="DisplayPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "AFFICHAGE"
+
+[node name="ModeRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/ModeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Mode d'affichage"
+
+[node name="DisplayModeOption" type="OptionButton" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/ModeRow"]
+custom_minimum_size = Vector2(210, 34)
+layout_mode = 2
+
+[node name="QualityRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/QualityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Qualité graphique"
+
+[node name="GraphicsQualityOption" type="OptionButton" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/QualityRow"]
+custom_minimum_size = Vector2(210, 34)
+layout_mode = 2
+
+[node name="QualityHint" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Ombres 2048 (Soft Low)  •  MSAA : 2x  •  SSAO : Non  •  Portée : 150 m"
+autowrap_mode = 3
+
+[node name="FovRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/FovRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "Champ de vision (FOV)"
+
+[node name="FovSlider" type="HSlider" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/FovRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 65.0
+max_value = 100.0
+step = 1.0
+value = 78.0
+
+[node name="FovValue" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/FovRow"]
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+text = "78°"
+horizontal_alignment = 2
+
+[node name="VsyncRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/VsyncRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Synchronisation verticale (V-Sync)"
+
+[node name="VsyncCheck" type="CheckButton" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/VsyncRow"]
+layout_mode = 2
+
+[node name="FpsRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/FpsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Afficher le compteur FPS sur le HUD"
+
+[node name="FpsCheck" type="CheckButton" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/DisplayPanel/VBox/FpsRow"]
+layout_mode = 2
+
+[node name="ControlsPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "CONTRÔLES"
+
+[node name="SensRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox/SensRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "Sensibilité souris"
+
+[node name="SensSlider" type="HSlider" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox/SensRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.4
+max_value = 2.5
+step = 0.05
+value = 1.0
+
+[node name="SensValue" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox/SensRow"]
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+text = "1.00x"
+horizontal_alignment = 2
+
+[node name="InvertRow" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox/InvertRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Inverser l'axe vertical de la souris (Y)"
+
+[node name="InvertCheck" type="CheckButton" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Scroll/SectionsVBox/ControlsPanel/VBox/InvertRow"]
+layout_mode = 2
+
+[node name="Footer" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResetButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Footer"]
+custom_minimum_size = Vector2(190, 40)
+layout_mode = 2
+text = "Réinitialiser par défaut"
+
+[node name="Spacer" type="Control" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DoneButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Footer"]
+custom_minimum_size = Vector2(150, 40)
+layout_mode = 2
+text = "Valider"

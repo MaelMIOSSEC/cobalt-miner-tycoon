@@ -107,18 +107,20 @@ func get_surface_color(world_pos: Vector3, normal: Vector3) -> Color:
 	var n_val: float = (_color_noise.get_noise_3d(world_pos.x, world_pos.y, world_pos.z) + 1.0) * 0.5
 	var surface_y: float = get_surface_height(world_pos.x, world_pos.z)
 
-	# Dalle de gravier tassé sous l'avant-poste
+	# Dalle de terre/gravier tassé sous l'avant-poste (alpha = 0.42 => terre battue propre)
 	var dx: float = world_pos.x - GameConfig.OUTPOST_POSITION.x
 	var dz: float = world_pos.z - GameConfig.OUTPOST_POSITION.z
 	var dist_outpost_sq: float = dx * dx + dz * dz
 	if world_pos.y >= surface_y - 0.65 and normal.y > 0.52:
 		if dist_outpost_sq < (GameConfig.OUTPOST_PROTECTED_RADIUS * GameConfig.OUTPOST_PROTECTED_RADIUS):
-			var pad_col: Color = Color(0.56, 0.52, 0.45).lerp(Color(0.47, 0.44, 0.39), n_val)
+			var pad_col: Color = Color(0.56, 0.49, 0.41, 0.42).lerp(Color(0.49, 0.43, 0.36, 0.42), n_val)
 			return pad_col
 		var grass_col: Color = StrataData.COLOR_GRASS_A.lerp(StrataData.COLOR_GRASS_B, n_val)
 		var slope_t: float = clampf((normal.y - 0.52) / 0.24, 0.0, 1.0)
 		var dirt_col: Color = StrataData.COLOR_DIRT_A.lerp(StrataData.COLOR_DIRT_B, n_val)
-		return dirt_col.lerp(grass_col, slope_t)
+		var res_col: Color = dirt_col.lerp(grass_col, slope_t)
+		res_col.a = 0.0
+		return res_col
 
 	# Couches géologiques souterraines avec transitions douces
 	var eff_y: float = get_effective_depth(world_pos)

@@ -75,6 +75,7 @@ func interact_open() -> void:
 
 	var total_cash: int = cash_bonus + overflow_cash
 	GameState.add_money(total_cash)
+	GameState.record_chest_opened()
 
 	var parts: Array[String] = ["+$%d" % total_cash]
 	for ore_type: int in added_counts.keys():

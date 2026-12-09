@@ -31,7 +31,7 @@ var torch_container: Node3D
 var entities_container: Node3D
 var is_ui_open: bool = false
 
-var _mouse_captured: bool = true
+var _mouse_captured: bool = false
 var _pitch: float = 0.0
 var _dig_cooldown: float = 0.0
 var _blocked_msg_cooldown: float = 0.0
@@ -58,7 +58,7 @@ func _ready() -> void:
 	jetpack.fuel_depleted.connect(_on_jetpack_fuel_depleted)
 	GameState.headlamp_changed.connect(_on_headlamp_changed)
 	_sync_headlamp()
-	set_mouse_captured(true)
+	camera.fov = GameSettings.base_fov
 
 
 func set_terrain_manager(manager: TerrainManager) -> void:
@@ -115,8 +115,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		rotate_y(-mm.relative.x * GameConfig.MOUSE_SENSITIVITY)
-		_pitch = clampf(_pitch - mm.relative.y * GameConfig.MOUSE_SENSITIVITY, deg_to_rad(-86.0), deg_to_rad(86.0))
+		var sens: float = GameConfig.MOUSE_SENSITIVITY * GameSettings.mouse_sensitivity_mult
+		var y_sign: float = 1.0 if GameSettings.invert_y else -1.0
+		rotate_y(-mm.relative.x * sens)
+		_pitch = clampf(_pitch + mm.relative.y * sens * y_sign, deg_to_rad(-86.0), deg_to_rad(86.0))
 		head.rotation.x = _pitch
 		return
 
@@ -160,7 +162,8 @@ func _physics_process(delta: float) -> void:
 
 	# Jetpack en l'air (maintenir Espace)
 	var jetpack_active: bool = jetpack.update_jetpack(delta, self, can_control)
-	var target_fov: float = JETPACK_FOV if jetpack_active else BASE_FOV
+	var base_fov: float = GameSettings.base_fov
+	var target_fov: float = (base_fov + 4.5) if jetpack_active else base_fov
 	camera.fov = lerpf(camera.fov, target_fov, clampf(delta * 8.0, 0.0, 1.0))
 
 	var is_mining_held: bool = false

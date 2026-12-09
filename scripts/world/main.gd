@@ -2,7 +2,8 @@ class_name MainWorld
 extends Node3D
 
 ## Scène principale : orchestre le terrain Marching Cubes, la forêt,
-## les minerais/coffres souterrains, l'avant-poste, l'éclairage, le joueur et l'UI.
+## les minerais/coffres souterrains, l'avant-poste, l'éclairage, le joueur,
+## l'écran d'accueil avec caméra orbitale, le HUD, la boutique et les modales.
 
 const MINING_DRONE_SCENE: PackedScene = preload("res://scenes/entities/mining_drone.tscn")
 
@@ -17,11 +18,20 @@ const MINING_DRONE_SCENE: PackedScene = preload("res://scenes/entities/mining_dr
 @onready var drones_container: Node3D = $Drones
 @onready var outpost: Outpost = $Outpost
 @onready var player: PlayerController = $Player
+@onready var menu_miner_avatar: MenuMinerAvatar = $MenuMinerAvatar
+@onready var menu_camera: Camera3D = $MenuCamera
 @onready var hud: HUD = $HUD
 @onready var shop_ui: ShopUI = $ShopUI
+@onready var main_menu: MainMenu = $MainMenu
+@onready var stats_modal: StatsModal = $StatsModal
+@onready var settings_modal: SettingsModal = $SettingsModal
+@onready var how_to_play_modal: HowToPlayModal = $HowToPlayModal
 
 var _current_target_prompt: String = ""
 var _active_drones: Array[MiningDrone] = []
+var _in_main_menu: bool = true
+var _menu_cam_time: float = 0.0
+var _modal_return_target: String = "" # "menu" ou "pause"
 
 
 func _ready() -> void:
@@ -33,6 +43,13 @@ func _ready() -> void:
 		GameConfig.OUTPOST_POSITION.z
 	)
 	outpost.position = Vector3(GameConfig.OUTPOST_POSITION.x, outpost_y, GameConfig.OUTPOST_POSITION.z)
+
+	# Place l'avatar du mineur devant l'avant-poste (cadré dans les 2/3 droits du menu)
+	var miner_x: float = GameConfig.OUTPOST_POSITION.x + 1.15
+	var miner_z: float = GameConfig.OUTPOST_POSITION.z + 5.8
+	var miner_y: float = terrain_manager.get_surface_height(miner_x, miner_z)
+	menu_miner_avatar.position = Vector3(miner_x, miner_y, miner_z)
+	menu_miner_avatar.rotation.y = deg_to_rad(-16.0)
 
 	# Génère la forêt procédurale sur le relief
 	surface_forest.build_forest(terrain_manager)
@@ -48,10 +65,12 @@ func _ready() -> void:
 	# Initialise les ressources souterraines (Fer, Or, Cobalt, Diamant, Coffres)
 	resource_spawner.setup(terrain_manager, player)
 
-	# Initialise la transition dynamique d'obscurité en profondeur
+	# Initialise la transition dynamique d'obscurité en profondeur et les réglages graphiques
 	lighting_manager.setup(world_environment, sun_light, player, terrain_manager)
+	GameSettings.settings_changed.connect(_apply_graphics_to_world)
+	_apply_graphics_to_world()
 
-	# Connexion des signaux
+	# Connexion des signaux joueur / ressources / avant-poste / boutique
 	player.dig_feedback.connect(_on_feedback)
 	player.cursor_mode_changed.connect(_on_cursor_mode_changed)
 	player.recall_progress_changed.connect(_on_recall_progress_changed)
@@ -70,25 +89,170 @@ func _ready() -> void:
 	shop_ui.shop_closed.connect(_on_shop_closed)
 	shop_ui.transaction_feedback.connect(_on_shop_transaction)
 
+	# Connexion HUD & Pause
 	hud.resume_requested.connect(_on_resume_requested)
 	hud.recall_requested.connect(_perform_emergency_recall)
+	hud.stats_requested.connect(func() -> void: _open_shared_modal(stats_modal, "pause"))
+	hud.settings_requested.connect(func() -> void: _open_shared_modal(settings_modal, "pause"))
+	hud.how_to_play_requested.connect(func() -> void: _open_shared_modal(how_to_play_modal, "pause"))
+	hud.main_menu_requested.connect(_enter_main_menu)
+
+	# Connexion Écran d'accueil & modales partagées
+	main_menu.play_requested.connect(_start_or_resume_from_menu)
+	main_menu.new_game_requested.connect(_start_new_game)
+	main_menu.stats_requested.connect(func() -> void: _open_shared_modal(stats_modal, "menu"))
+	main_menu.settings_requested.connect(func() -> void: _open_shared_modal(settings_modal, "menu"))
+	main_menu.how_to_play_requested.connect(func() -> void: _open_shared_modal(how_to_play_modal, "menu"))
+	main_menu.quit_requested.connect(_on_quit_requested)
+
+	stats_modal.closed.connect(_on_shared_modal_closed)
+	settings_modal.closed.connect(_on_shared_modal_closed)
+	how_to_play_modal.closed.connect(_on_shared_modal_closed)
+
+	# Démarre proprement sur l'écran d'accueil avec caméra orbitale sur l'avant-poste
+	_update_menu_camera(0.0)
+	_enter_main_menu()
 
 
 func _process(delta: float) -> void:
+	if _in_main_menu:
+		_update_menu_camera(delta)
+		return
+
 	var surface_y: float = terrain_manager.get_surface_height(player.global_position.x, player.global_position.z)
 	var layer_id: int = terrain_manager.get_layer_at(player.global_position)
+	var depth: float = maxf(0.0, surface_y - player.global_position.y)
 	hud.update_depth(player.global_position.y, surface_y, layer_id)
+
+	if not player.is_ui_open and player.is_mouse_captured():
+		GameState.record_play_time(delta)
+		GameState.record_depth(depth)
 
 	var is_recharging: bool = player.jetpack.update_recharge(delta, outpost.is_player_in_recharge_zone)
 	hud.set_recharging(is_recharging)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player.is_ui_open:
+	if _in_main_menu or player.is_ui_open:
 		return
 	if event.is_action_pressed("interact") and outpost.is_player_in_zone and player.is_mouse_captured():
 		outpost.interact()
 		get_viewport().set_input_as_handled()
+
+
+func _update_menu_camera(delta: float) -> void:
+	_menu_cam_time += delta
+	# Cadrage fixe cinématique (très léger balancement respiratoire) :
+	# place la cabane, les sapins, le halo bleu cobalt et le mineur tenant sa pelle
+	# proprement dans les deux tiers droits de l'écran, à droite du panneau ardoise.
+	var sway_x: float = sin(_menu_cam_time * 0.35) * 0.22
+	var sway_y: float = cos(_menu_cam_time * 0.48) * 0.07
+	var cam_pos: Vector3 = outpost.global_position + Vector3(0.4 + sway_x, 2.05 + sway_y, 11.4)
+	var ground_y: float = terrain_manager.get_surface_height(cam_pos.x, cam_pos.z)
+	cam_pos.y = maxf(cam_pos.y, ground_y + 1.65)
+	var look_target: Vector3 = outpost.global_position + Vector3(-1.35, 1.55, 1.8)
+	menu_camera.look_at_from_position(cam_pos, look_target, Vector3.UP)
+
+	# Projette le badge flottant "TON MINEUR" exactement sous les bottes du personnage
+	var badge_world: Vector3 = menu_miner_avatar.get_badge_world_position()
+	var in_front: bool = not menu_camera.is_position_behind(badge_world)
+	if in_front:
+		var screen_pos: Vector2 = menu_camera.unproject_position(badge_world)
+		main_menu.set_miner_badge_screen_pos(screen_pos, true)
+	else:
+		main_menu.set_miner_badge_screen_pos(Vector2.ZERO, false)
+
+
+func _enter_main_menu() -> void:
+	_in_main_menu = true
+	_modal_return_target = ""
+	player.is_ui_open = true
+	player.set_mouse_captured(false)
+	hud.set_pause_visible(false)
+	hud.set_interact_prompt("")
+	hud.visible = false
+	shop_ui.visible = false
+	stats_modal.visible = false
+	settings_modal.visible = false
+	how_to_play_modal.visible = false
+	menu_miner_avatar.visible = true
+	player.camera.current = false
+	menu_camera.current = true
+	main_menu.set_input_locked(false)
+	main_menu.open_menu()
+	_update_menu_camera(0.0)
+
+
+func _start_or_resume_from_menu() -> void:
+	_in_main_menu = false
+	_modal_return_target = ""
+	GameState.mark_game_started()
+	main_menu.set_input_locked(false)
+	main_menu.close_menu()
+	stats_modal.visible = false
+	settings_modal.visible = false
+	how_to_play_modal.visible = false
+	menu_miner_avatar.visible = false
+	menu_camera.current = false
+	player.camera.current = true
+	hud.visible = true
+	hud.set_pause_visible(false)
+	player.is_ui_open = false
+	player.set_mouse_captured(true)
+	_refresh_prompt()
+
+
+func _start_new_game() -> void:
+	# Nettoie les drones, torches et projectiles de l'expédition précédente
+	for d: MiningDrone in _active_drones:
+		if is_instance_valid(d):
+			d.queue_free()
+	_active_drones.clear()
+	for child: Node in torches_container.get_children():
+		child.queue_free()
+	for child: Node in entities_container.get_children():
+		child.queue_free()
+
+	GameState.reset_for_new_game()
+	player.teleport_to_surface(_get_surface_spawn_pos())
+	player.rotation.y = 0.0
+	_start_or_resume_from_menu()
+	hud.show_feedback("Nouvelle expédition lancée !", false, 2.4)
+
+
+func _open_shared_modal(modal: CanvasLayer, source: String) -> void:
+	_modal_return_target = source
+	if source == "pause":
+		player.is_ui_open = true
+		hud.set_pause_visible(false)
+	elif source == "menu":
+		main_menu.set_input_locked(true)
+	if modal.has_method("open_modal"):
+		modal.call("open_modal")
+
+
+func _on_shared_modal_closed() -> void:
+	var target: String = _modal_return_target
+	_modal_return_target = ""
+	if target == "pause" and not _in_main_menu:
+		player.is_ui_open = false
+		hud.set_pause_visible(true)
+	elif _in_main_menu:
+		main_menu.set_input_locked(false)
+		main_menu.refresh_state()
+
+
+func _on_quit_requested() -> void:
+	get_tree().quit()
+
+
+func _apply_graphics_to_world() -> void:
+	lighting_manager.apply_graphics_preset(GameSettings.graphics_quality)
+	var far_dist: float = GameSettings.get_camera_far()
+	if player != null and player.camera != null:
+		player.camera.far = far_dist
+	if menu_camera != null:
+		menu_camera.far = far_dist
 
 
 func _get_surface_spawn_pos() -> Vector3:
@@ -108,6 +272,7 @@ func _perform_emergency_recall() -> void:
 	var lost_value: int = GameState.apply_emergency_recall_penalty()
 	player.is_ui_open = false
 	shop_ui.visible = false
+	hud.set_pause_visible(false)
 	player.set_mouse_captured(true)
 	if lost_value > 0:
 		hud.show_feedback("Rappel d'urgence : retour en surface (sac vidé : -$%d)" % lost_value, true, 3.2)
@@ -116,7 +281,7 @@ func _perform_emergency_recall() -> void:
 
 
 func _open_outpost_shop() -> void:
-	if player.is_ui_open:
+	if _in_main_menu or player.is_ui_open:
 		return
 	player.is_ui_open = true
 	player.set_mouse_captured(false)
@@ -136,14 +301,20 @@ func _on_shop_transaction(message: String) -> void:
 
 
 func _on_resume_requested() -> void:
+	hud.set_pause_visible(false)
 	player.set_mouse_captured(true)
 
 
 func _on_feedback(message: String, is_warning: bool) -> void:
+	if _in_main_menu:
+		return
 	hud.show_feedback(message, is_warning, 2.4)
 
 
 func _on_cursor_mode_changed(captured: bool) -> void:
+	if _in_main_menu:
+		hud.set_pause_visible(false)
+		return
 	hud.set_pause_visible(not captured and not player.is_ui_open)
 
 
@@ -157,7 +328,7 @@ func _on_target_prompt_changed(prompt: String) -> void:
 
 
 func _refresh_prompt() -> void:
-	if player.is_ui_open:
+	if _in_main_menu or player.is_ui_open:
 		hud.set_interact_prompt("")
 		return
 	if not _current_target_prompt.is_empty():
@@ -169,6 +340,8 @@ func _refresh_prompt() -> void:
 
 
 func _on_recharge_zone_entered() -> void:
+	if _in_main_menu:
+		return
 	var refilled_torches: bool = GameState.refill_torches()
 	if refilled_torches:
 		hud.show_feedback("Torches rechargées à %d / %d !" % [GameState.torches, GameState.get_max_torches()], false, 1.8)
@@ -191,6 +364,8 @@ func _sync_drones() -> void:
 
 
 func _on_drone_harvested(message: String) -> void:
+	if _in_main_menu:
+		return
 	hud.show_feedback(message, false, 2.0)
 
 

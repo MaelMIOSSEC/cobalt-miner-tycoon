@@ -1,0 +1,189 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
+[ext_resource type="Theme" path="res://ui/cobalt_industrial_theme.tres" id="2_theme"]
+[ext_resource type="Shader" path="res://shaders/menu_sidebar_panel.gdshader" id="3_sidebar_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_slate_bg"]
+shader = ExtResource("3_sidebar_shader")
+shader_parameter/draw_mode = 0
+shader_parameter/panel_color = Color(0.118, 0.125, 0.141, 1)
+shader_parameter/stripe_amber = Color(0.961, 0.62, 0.043, 1)
+shader_parameter/stripe_black = Color(0.078, 0.078, 0.078, 1)
+shader_parameter/seam_color = Color(0.055, 0.058, 0.066, 1)
+shader_parameter/top_edge_ratio = 0.92
+shader_parameter/bottom_edge_ratio = 0.88
+shader_parameter/stripe_width_ratio = 0.036
+shader_parameter/stripe_period_px = 24.0
+shader_parameter/shadow_width_px = 26.0
+shader_parameter/rect_size = Vector2(480, 720)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hazard_overlay"]
+shader = ExtResource("3_sidebar_shader")
+shader_parameter/draw_mode = 1
+shader_parameter/panel_color = Color(0.118, 0.125, 0.141, 1)
+shader_parameter/stripe_amber = Color(0.961, 0.62, 0.043, 1)
+shader_parameter/stripe_black = Color(0.078, 0.078, 0.078, 1)
+shader_parameter/seam_color = Color(0.055, 0.058, 0.066, 1)
+shader_parameter/top_edge_ratio = 0.92
+shader_parameter/bottom_edge_ratio = 0.88
+shader_parameter/stripe_width_ratio = 0.036
+shader_parameter/stripe_period_px = 24.0
+shader_parameter/shadow_width_px = 26.0
+shader_parameter/rect_size = Vector2(480, 720)
+
+[node name="MainMenu" type="CanvasLayer"]
+layer = 20
+script = ExtResource("1_menu")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="StandaloneFallback" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.14, 0.18, 0.24, 1)
+
+[node name="MinerBadge" type="PanelContainer" parent="Root"]
+layout_mode = 0
+offset_left = 760.0
+offset_top = 560.0
+offset_right = 886.0
+offset_bottom = 590.0
+mouse_filter = 2
+
+[node name="HBox" type="HBoxContainer" parent="Root/MinerBadge"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 6
+
+[node name="CobaltDot" type="ColorRect" parent="Root/MinerBadge/HBox"]
+custom_minimum_size = Vector2(7, 7)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.2, 0.72, 1, 1)
+
+[node name="BadgeLabel" type="Label" parent="Root/MinerBadge/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "TON MINEUR"
+horizontal_alignment = 1
+
+[node name="SidebarContainer" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+anchor_right = 0.37
+grow_vertical = 2
+
+[node name="SlateBg" type="ColorRect" parent="Root/SidebarContainer"]
+material = SubResource("ShaderMaterial_slate_bg")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.118, 0.125, 0.141, 1)
+
+[node name="SidebarContent" type="VBoxContainer" parent="Root/SidebarContainer"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+anchor_right = 0.884
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderMargin" type="MarginContainer" parent="Root/SidebarContainer/SidebarContent"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 42
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 26
+
+[node name="TitleVBox" type="VBoxContainer" parent="Root/SidebarContainer/SidebarContent/HeaderMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SectorTag" type="Label" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "SECTEUR D'EXTRACTION  •  COBALT-07"
+
+[node name="TitleLabel" type="Label" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 38
+text = "MINE DE COBALT"
+
+[node name="AccentLine" type="HBoxContainer" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="AmberBar" type="ColorRect" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/AccentLine"]
+custom_minimum_size = Vector2(96, 4)
+layout_mode = 2
+color = Color(0.961, 0.62, 0.043, 1)
+
+[node name="CobaltBar" type="ColorRect" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/AccentLine"]
+custom_minimum_size = Vector2(36, 4)
+layout_mode = 2
+color = Color(0.2, 0.72, 1, 1)
+
+[node name="TopSpacer" type="Control" parent="Root/SidebarContainer/SidebarContent"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+
+[node name="NavList" type="VBoxContainer" parent="Root/SidebarContainer/SidebarContent"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BottomSpacer" type="Control" parent="Root/SidebarContainer/SidebarContent"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="FooterMargin" type="MarginContainer" parent="Root/SidebarContainer/SidebarContent"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="FooterRow" type="HBoxContainer" parent="Root/SidebarContainer/SidebarContent/FooterMargin"]
+layout_mode = 2
+
+[node name="NavHintLabel" type="Label" parent="Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "↑↓ Choisir  •  Entrée Sélectionner"
+
+[node name="VersionLabel" type="Label" parent="Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "v0.1.0"
+horizontal_alignment = 2
+
+[node name="HazardOverlay" type="ColorRect" parent="Root/SidebarContainer"]
+material = SubResource("ShaderMaterial_hazard_overlay")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)

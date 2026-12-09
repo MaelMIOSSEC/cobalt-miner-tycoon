@@ -1,0 +1,124 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/stats_modal.gd" id="1_stats"]
+[ext_resource type="Theme" path="res://ui/cobalt_industrial_theme.tres" id="2_theme"]
+
+[node name="StatsModal" type="CanvasLayer"]
+layer = 30
+script = ExtResource("1_stats")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Backdrop" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.055, 0.048, 0.044, 0.78)
+
+[node name="CenterContainer" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainPanel" type="PanelContainer" parent="Root/CenterContainer"]
+custom_minimum_size = Vector2(780, 520)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/CenterContainer/MainPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="MainVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Eyebrow" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "RAPPORT DE CHANTIER"
+
+[node name="TitleLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "STATISTIQUES DE LA PARTIE"
+
+[node name="CloseButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+custom_minimum_size = Vector2(130, 38)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Fermer [Échap]"
+
+[node name="Divider" type="HSeparator" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="SummaryGrid" type="GridContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 4
+
+[node name="Body" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="OresPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="OresVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/OresPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/OresPanel/OresVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "EXTRACTION & TRÉSORS"
+
+[node name="OresList" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/OresPanel/OresVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 7
+
+[node name="EquipmentPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EquipVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/EquipmentPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/EquipmentPanel/EquipVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "ÉQUIPEMENT & ACTIVITÉ"
+
+[node name="EquipList" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/EquipmentPanel/EquipVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6

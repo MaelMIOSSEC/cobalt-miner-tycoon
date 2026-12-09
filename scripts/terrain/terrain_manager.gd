@@ -236,10 +236,11 @@ func dig_sphere(world_center: Vector3, radius: float, strength: float, tool_tier
 
 							var dist: float = sqrt(dist_sq)
 							var falloff: float = 1.0 - (dist / radius)
-							# Creusage progressif : pousse la densité vers l'air (+)
+							# Creusage progressif : pousse la densité vers l'air (+) et marque l'usure du sol
 							var new_d: float = minf(GameConfig.DENSITY_MAX, old_d + strength * falloff)
 							if new_d > old_d + 0.0001:
 								chunk.set_local_density(lx, ly, lz, new_d)
+								chunk.add_local_wear(lx, ly, lz, clampf(falloff * 1.15, 0.20, 1.0))
 								chunk_changed = true
 								if old_d < GameConfig.ISO_LEVEL:
 									voxels_carved += 1

@@ -1,21 +1,32 @@
 class_name SurfaceForest
 extends Node3D
 
-## Génère une forêt procédurale d'arbres stylisés (primitives) en surface
-## et fait tomber / disparaître tout arbre dont le sol est creusé.
+## Génère une forêt procédurale d'arbres et rochers stylisés en surface,
+## optimisée pour PC modestes (Intel UHD 60 FPS) :
+## - Meshes et matériaux mats/satinés strictement partagés (zéro duplication par instance)
+## - Formes de collision primitives simples partagées (CapsuleShape3D / BoxShape3D, jamais de trimesh)
+## - Chute et disparition propres des arbres/rochers lorsque le terrain dessous est creusé.
 
 var _terrain: TerrainManager
 var _trees: Array[Dictionary] = []
 var _falling_trees: Array[Dictionary] = []
 
+# Matériaux partagés
 var _trunk_material: StandardMaterial3D
 var _foliage_materials: Array[StandardMaterial3D] = []
 var _rock_material: StandardMaterial3D
 
+# Meshes et collisions simples partagés
+var _shared_trunk_mesh: CylinderMesh
+var _shared_cone_meshes: Array[CylinderMesh] = []
+var _shared_boulder_mesh: SphereMesh
+var _shared_trunk_shape: CapsuleShape3D
+var _shared_boulder_shape: BoxShape3D
+
 
 func build_forest(terrain: TerrainManager) -> void:
 	_terrain = terrain
-	_setup_materials()
+	_setup_shared_resources()
 	_spawn_trees()
 	_spawn_decorative_boulders()
 
@@ -23,25 +34,64 @@ func build_forest(terrain: TerrainManager) -> void:
 		_terrain.terrain_modified.connect(_on_terrain_modified)
 
 
-func _setup_materials() -> void:
+func _setup_shared_resources() -> void:
+	# 1. Matériaux stylisés mats/satinés partagés
 	_trunk_material = StandardMaterial3D.new()
-	_trunk_material.albedo_color = Color(0.35, 0.22, 0.13)
-	_trunk_material.roughness = 0.92
+	_trunk_material.albedo_color = Color(0.42, 0.27, 0.17)
+	_trunk_material.roughness = 0.88
+	_trunk_material.metallic = 0.0
 
+	_foliage_materials.clear()
 	var foliage_colors: Array[Color] = [
-		Color(0.14, 0.42, 0.18),
-		Color(0.18, 0.48, 0.20),
-		Color(0.11, 0.36, 0.16),
+		Color(0.17, 0.48, 0.24),
+		Color(0.22, 0.56, 0.27),
+		Color(0.14, 0.41, 0.22),
 	]
 	for col: Color in foliage_colors:
 		var mat: StandardMaterial3D = StandardMaterial3D.new()
 		mat.albedo_color = col
-		mat.roughness = 0.85
+		mat.roughness = 0.82
+		mat.metallic = 0.0
 		_foliage_materials.append(mat)
 
 	_rock_material = StandardMaterial3D.new()
-	_rock_material.albedo_color = Color(0.48, 0.48, 0.46)
-	_rock_material.roughness = 0.9
+	_rock_material.albedo_color = Color(0.52, 0.52, 0.50)
+	_rock_material.roughness = 0.88
+	_rock_material.metallic = 0.02
+
+	# 2. Meshes unitaires partagés (échelle appliquée sur le nœud parent)
+	_shared_trunk_mesh = CylinderMesh.new()
+	_shared_trunk_mesh.top_radius = 0.156
+	_shared_trunk_mesh.bottom_radius = 0.24
+	_shared_trunk_mesh.height = 2.6
+	_shared_trunk_mesh.radial_segments = 8
+	_shared_trunk_mesh.rings = 1
+
+	_shared_cone_meshes.clear()
+	var tier_heights: Array[float] = [2.2, 1.9, 1.5]
+	var tier_radii: Array[float] = [1.55, 1.22, 0.85]
+	for idx: int in range(3):
+		var cone: CylinderMesh = CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = tier_radii[idx]
+		cone.height = tier_heights[idx]
+		cone.radial_segments = 7
+		cone.rings = 1
+		_shared_cone_meshes.append(cone)
+
+	_shared_boulder_mesh = SphereMesh.new()
+	_shared_boulder_mesh.radial_segments = 8
+	_shared_boulder_mesh.rings = 4
+	_shared_boulder_mesh.radius = 0.5
+	_shared_boulder_mesh.height = 1.0
+
+	# 3. Colliders primitifs simples partagés (CapsuleShape3D pour troncs, BoxShape3D pour cailloux)
+	_shared_trunk_shape = CapsuleShape3D.new()
+	_shared_trunk_shape.radius = 0.24
+	_shared_trunk_shape.height = 2.6
+
+	_shared_boulder_shape = BoxShape3D.new()
+	_shared_boulder_shape.size = Vector3(0.76, 0.72, 0.76)
 
 
 func _spawn_trees() -> void:
@@ -112,20 +162,36 @@ func _spawn_decorative_boulders() -> void:
 			continue
 
 		var ground_y: float = _terrain.get_surface_height(x, z)
-		var rock: MeshInstance3D = MeshInstance3D.new()
-		var mesh: SphereMesh = SphereMesh.new()
-		mesh.radial_segments = 7
-		mesh.rings = 4
-		mesh.radius = rng.randf_range(0.35, 0.75)
-		mesh.height = mesh.radius * rng.randf_range(1.1, 1.5)
-		rock.mesh = mesh
-		rock.material_override = _rock_material
-		rock.position = Vector3(x, ground_y - mesh.radius * 0.35, z)
-		rock.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, TAU), rng.randf_range(-0.3, 0.3))
-		add_child(rock)
+		var diameter: float = rng.randf_range(0.70, 1.50)
+		var height_ratio: float = rng.randf_range(0.58, 0.82)
+
+		var rock_root: Node3D = Node3D.new()
+		rock_root.position = Vector3(x, ground_y - diameter * 0.18, z)
+		rock_root.rotation = Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(0.0, TAU), rng.randf_range(-0.25, 0.25))
+		rock_root.scale = Vector3(diameter, diameter * height_ratio, diameter * rng.randf_range(0.85, 1.15))
+
+		var rock_body: StaticBody3D = StaticBody3D.new()
+		rock_body.name = "TrunkBody"
+		rock_body.collision_layer = 2
+		rock_body.collision_mask = 0
+		rock_root.add_child(rock_body)
+
+		var rock_mesh: MeshInstance3D = MeshInstance3D.new()
+		rock_mesh.mesh = _shared_boulder_mesh
+		rock_mesh.material_override = _rock_material
+		# Désactive les ombres portées sur les petits cailloux pour soulager les GPU intégrés
+		if diameter < 0.95:
+			rock_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rock_body.add_child(rock_mesh)
+
+		var rock_col: CollisionShape3D = CollisionShape3D.new()
+		rock_col.shape = _shared_boulder_shape
+		rock_body.add_child(rock_col)
+
+		add_child(rock_root)
 
 		_trees.append({
-			"node": rock,
+			"node": rock_root,
 			"base_pos": Vector3(x, ground_y - 0.35, z),
 			"falling": false,
 		})
@@ -134,51 +200,33 @@ func _spawn_decorative_boulders() -> void:
 func _create_pine_tree(scale_factor: float, foliage_mat: StandardMaterial3D, yaw: float) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.rotation.y = yaw
+	root.scale = Vector3.ONE * scale_factor
 
-	# Tronc (StaticBody3D pour collision simple)
+	# Tronc (StaticBody3D avec CapsuleShape3D partagée)
 	var trunk_body: StaticBody3D = StaticBody3D.new()
 	trunk_body.name = "TrunkBody"
 	trunk_body.collision_layer = 2
 	trunk_body.collision_mask = 0
 	root.add_child(trunk_body)
 
-	var trunk_height: float = 2.6 * scale_factor
-	var trunk_radius: float = 0.24 * scale_factor
-
 	var trunk_mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	var trunk_mesh: CylinderMesh = CylinderMesh.new()
-	trunk_mesh.top_radius = trunk_radius * 0.65
-	trunk_mesh.bottom_radius = trunk_radius
-	trunk_mesh.height = trunk_height
-	trunk_mesh.radial_segments = 8
-	trunk_mesh_inst.mesh = trunk_mesh
+	trunk_mesh_inst.mesh = _shared_trunk_mesh
 	trunk_mesh_inst.material_override = _trunk_material
-	trunk_mesh_inst.position = Vector3(0.0, trunk_height * 0.5, 0.0)
+	trunk_mesh_inst.position = Vector3(0.0, 1.3, 0.0)
 	trunk_body.add_child(trunk_mesh_inst)
 
 	var trunk_col: CollisionShape3D = CollisionShape3D.new()
-	var col_shape: CylinderShape3D = CylinderShape3D.new()
-	col_shape.radius = trunk_radius
-	col_shape.height = trunk_height
-	trunk_col.shape = col_shape
-	trunk_col.position = Vector3(0.0, trunk_height * 0.5, 0.0)
+	trunk_col.shape = _shared_trunk_shape
+	trunk_col.position = Vector3(0.0, 1.3, 0.0)
 	trunk_body.add_child(trunk_col)
 
-	# 3 étages de feuillage coniques stylisés
-	var tier_heights: Array[float] = [2.2, 1.9, 1.5]
-	var tier_radii: Array[float] = [1.55, 1.22, 0.85]
+	# 3 étages de feuillage coniques stylisés (meshes et matériaux partagés)
 	var tier_y: Array[float] = [2.4, 3.55, 4.5]
-
 	for idx: int in range(3):
 		var cone_inst: MeshInstance3D = MeshInstance3D.new()
-		var cone: CylinderMesh = CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = tier_radii[idx] * scale_factor
-		cone.height = tier_heights[idx] * scale_factor
-		cone.radial_segments = 7
-		cone_inst.mesh = cone
+		cone_inst.mesh = _shared_cone_meshes[idx]
 		cone_inst.material_override = foliage_mat
-		cone_inst.position = Vector3(0.0, tier_y[idx] * scale_factor, 0.0)
+		cone_inst.position = Vector3(0.0, tier_y[idx], 0.0)
 		cone_inst.rotation.y = float(idx) * 0.45
 		root.add_child(cone_inst)
 

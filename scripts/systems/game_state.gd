@@ -12,6 +12,7 @@ signal headlamp_changed(unlocked: bool, enabled: bool, level: int)
 signal dynamite_changed(count: int)
 signal drones_changed(count: int, reserve_value: int)
 signal equipment_changed
+signal stats_changed
 
 const MAX_DIG_POWER_LEVEL: int = 10
 const MAX_BACKPACK_LEVEL: int = 9
@@ -41,9 +42,23 @@ var fuel: float = 100.0
 var torches: int = 12
 var headlamp_enabled: bool = false
 
+# --- Statistiques de session ---
+var has_started_game: bool = false
+var play_time_seconds: float = 0.0
+var max_depth_reached: float = 0.0
+var total_money_earned: int = 0
+var total_money_spent: int = 0
+var total_ores_mined: Dictionary = {}
+var total_chests_opened: int = 0
+var total_torches_placed: int = 0
+var total_dynamites_thrown: int = 0
+var total_recalls: int = 0
+var total_upgrades_bought: int = 0
+
 
 func _ready() -> void:
 	_reset_backpack_dict()
+	_reset_stats_ores_dict()
 	fuel = get_max_fuel()
 	torches = get_max_torches()
 
@@ -54,19 +69,72 @@ func _reset_backpack_dict() -> void:
 		backpack_ores[ore_type] = 0
 
 
+func _reset_stats_ores_dict() -> void:
+	total_ores_mined.clear()
+	for ore_type: int in OreData.ALL_TYPES:
+		total_ores_mined[ore_type] = 0
+
+
+# --- Suivi des statistiques ---
+func mark_game_started() -> void:
+	if not has_started_game:
+		has_started_game = true
+		stats_changed.emit()
+
+
+func record_play_time(delta: float) -> void:
+	if delta > 0.0:
+		play_time_seconds += delta
+
+
+func record_depth(depth: float) -> void:
+	if depth > max_depth_reached:
+		max_depth_reached = depth
+
+
+func record_chest_opened() -> void:
+	total_chests_opened += 1
+	stats_changed.emit()
+
+
+func get_ore_mined_count(ore_type: int) -> int:
+	return int(total_ores_mined.get(ore_type, 0))
+
+
+func get_total_ores_mined_count() -> int:
+	var total: int = 0
+	for ore_type: int in OreData.ALL_TYPES:
+		total += get_ore_mined_count(ore_type)
+	return total
+
+
+func format_play_time() -> String:
+	var total_sec: int = int(floor(play_time_seconds))
+	var hours: int = floori(float(total_sec) / 3600.0)
+	var minutes: int = floori(float(total_sec % 3600) / 60.0)
+	var secs: int = total_sec % 60
+	if hours > 0:
+		return "%dh %02dm %02ds" % [hours, minutes, secs]
+	return "%02dm %02ds" % [minutes, secs]
+
+
 # --- Argent & Économie ---
 func add_money(amount: int) -> void:
 	if amount <= 0:
 		return
 	money += amount
+	total_money_earned += amount
 	money_changed.emit(money)
+	stats_changed.emit()
 
 
 func spend_money(amount: int) -> bool:
 	if amount < 0 or money < amount:
 		return false
 	money -= amount
+	total_money_spent += amount
 	money_changed.emit(money)
+	stats_changed.emit()
 	return true
 
 
@@ -115,7 +183,9 @@ func add_ore(ore_type: int, count: int = 1) -> int:
 	if actual_add <= 0:
 		return 0
 	backpack_ores[ore_type] = get_ore_count(ore_type) + actual_add
+	total_ores_mined[ore_type] = get_ore_mined_count(ore_type) + actual_add
 	_emit_backpack_changed()
+	stats_changed.emit()
 	return actual_add
 
 
@@ -155,7 +225,9 @@ func consume_dynamite() -> bool:
 	if dynamite_count <= 0:
 		return false
 	dynamite_count -= 1
+	total_dynamites_thrown += 1
 	dynamite_changed.emit(dynamite_count)
+	stats_changed.emit()
 	return true
 
 
@@ -174,8 +246,10 @@ func buy_mining_drone() -> bool:
 	if not spend_money(get_next_drone_cost()):
 		return false
 	drone_count += 1
+	total_upgrades_bought += 1
 	drones_changed.emit(drone_count, drone_reserve_value)
 	equipment_changed.emit()
+	stats_changed.emit()
 	return true
 
 
@@ -184,9 +258,11 @@ func add_ore_from_drone(ore_type: int, count: int = 1) -> String:
 	var added_to_bag: int = add_ore(ore_type, count)
 	var remaining: int = count - added_to_bag
 	if remaining > 0:
+		total_ores_mined[ore_type] = get_ore_mined_count(ore_type) + remaining
 		drone_reserve_value += OreData.get_value(ore_type) * remaining
 		drone_reserve_ores_count += remaining
 		drones_changed.emit(drone_count, drone_reserve_value)
+		stats_changed.emit()
 		return "reserve" if added_to_bag == 0 else "mixed"
 	return "bag"
 
@@ -283,7 +359,9 @@ func consume_torch() -> bool:
 	if torches <= 0:
 		return false
 	torches -= 1
+	total_torches_placed += 1
 	torches_changed.emit(torches, get_max_torches())
+	stats_changed.emit()
 	return true
 
 
@@ -349,7 +427,9 @@ func buy_next_tool_tier() -> bool:
 	if not spend_money(cost):
 		return false
 	tool_tier += 1
+	total_upgrades_bought += 1
 	equipment_changed.emit()
+	stats_changed.emit()
 	return true
 
 
@@ -367,7 +447,9 @@ func buy_dig_power_upgrade() -> bool:
 	if not spend_money(get_dig_power_cost()):
 		return false
 	dig_power_level += 1
+	total_upgrades_bought += 1
 	equipment_changed.emit()
+	stats_changed.emit()
 	return true
 
 
@@ -385,8 +467,10 @@ func buy_backpack_upgrade() -> bool:
 	if not spend_money(get_backpack_upgrade_cost()):
 		return false
 	backpack_level += 1
+	total_upgrades_bought += 1
 	_emit_backpack_changed()
 	equipment_changed.emit()
+	stats_changed.emit()
 	return true
 
 
@@ -404,8 +488,10 @@ func buy_jetpack_upgrade() -> bool:
 	if not spend_money(get_jetpack_upgrade_cost()):
 		return false
 	jetpack_level += 1
+	total_upgrades_bought += 1
 	refill_fuel_instant()
 	equipment_changed.emit()
+	stats_changed.emit()
 	return true
 
 
@@ -423,21 +509,67 @@ func buy_lighting_upgrade() -> bool:
 	if not spend_money(get_lighting_upgrade_cost()):
 		return false
 	lighting_level += 1
+	total_upgrades_bought += 1
 	if lighting_level == 1:
 		headlamp_enabled = true
 	torches = get_max_torches()
 	torches_changed.emit(torches, get_max_torches())
 	headlamp_changed.emit(is_headlamp_unlocked(), headlamp_enabled, lighting_level)
 	equipment_changed.emit()
+	stats_changed.emit()
 	return true
 
 
 # --- Rappel d'urgence (pénalité : perte du contenu non vendu du sac) ---
 func apply_emergency_recall_penalty() -> int:
+	total_recalls += 1
 	var lost_value: int = get_backpack_total_value()
 	if lost_value > 0:
 		_reset_backpack_dict()
 		_emit_backpack_changed()
 	refill_fuel_instant()
 	refill_torches()
+	stats_changed.emit()
 	return lost_value
+
+
+# --- Réinitialisation complète pour Nouvelle Partie ---
+func reset_for_new_game() -> void:
+	money = 0
+	_reset_backpack_dict()
+	_reset_stats_ores_dict()
+	drone_reserve_value = 0
+	drone_reserve_ores_count = 0
+
+	tool_tier = 1
+	dig_power_level = 1
+	backpack_level = 1
+	jetpack_level = 1
+	lighting_level = 0
+	dynamite_count = 0
+	drone_count = 0
+
+	fuel = get_max_fuel()
+	torches = get_max_torches()
+	headlamp_enabled = false
+
+	has_started_game = true
+	play_time_seconds = 0.0
+	max_depth_reached = 0.0
+	total_money_earned = 0
+	total_money_spent = 0
+	total_chests_opened = 0
+	total_torches_placed = 0
+	total_dynamites_thrown = 0
+	total_recalls = 0
+	total_upgrades_bought = 0
+
+	money_changed.emit(money)
+	_emit_backpack_changed()
+	fuel_changed.emit(fuel, get_max_fuel())
+	torches_changed.emit(torches, get_max_torches())
+	headlamp_changed.emit(is_headlamp_unlocked(), headlamp_enabled, lighting_level)
+	dynamite_changed.emit(dynamite_count)
+	drones_changed.emit(drone_count, drone_reserve_value)
+	equipment_changed.emit()
+	stats_changed.emit()

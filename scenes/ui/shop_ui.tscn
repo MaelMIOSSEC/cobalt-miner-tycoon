@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/shop_ui.gd" id="1_shop"]
+[ext_resource type="Theme" path="res://ui/cobalt_industrial_theme.tres" id="2_theme"]
 
 [node name="ShopUI" type="CanvasLayer"]
 layer = 10
@@ -13,6 +14,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("2_theme")
 
 [node name="Backdrop" type="ColorRect" parent="Root"]
 layout_mode = 1
@@ -21,7 +23,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.02, 0.04, 0.08, 0.72)
+color = Color(0.055, 0.048, 0.044, 0.76)
 
 [node name="CenterContainer" type="CenterContainer" parent="Root"]
 layout_mode = 1
@@ -32,14 +34,14 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="MainPanel" type="PanelContainer" parent="Root/CenterContainer"]
-custom_minimum_size = Vector2(940, 560)
+custom_minimum_size = Vector2(960, 580)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Root/CenterContainer/MainPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 20
+theme_override_constants/margin_left = 22
 theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 20
+theme_override_constants/margin_right = 22
 theme_override_constants/margin_bottom = 18
 
 [node name="MainVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin"]
@@ -50,21 +52,34 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+[node name="TitleVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 22
-text = "COMPTOIR D'AVANT-POSTE — MINE DE COBALT"
+theme_override_constants/separation = 2
 
-[node name="MoneyLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+[node name="Eyebrow" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
 layout_mode = 2
-modulate = Color(1, 0.88, 0.36, 1)
+theme_override_font_sizes/font_size = 11
+text = "AVANT-POSTE D'EXTRACTION  •  SECTEUR COBALT-07"
+
+[node name="TitleLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
+layout_mode = 2
 theme_override_font_sizes/font_size = 22
+text = "COMPTOIR DE NÉGOCE & ATELIER"
+
+[node name="MoneyPill" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="MoneyLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/MoneyPill"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
 text = "Solde : $0"
 
 [node name="CloseButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
-custom_minimum_size = Vector2(128, 36)
+custom_minimum_size = Vector2(134, 40)
 layout_mode = 2
+size_flags_vertical = 4
 text = "Fermer [Échap]"
 
 [node name="Divider" type="HSeparator" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
@@ -76,7 +91,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 18
 
 [node name="SellPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body"]
-custom_minimum_size = Vector2(330, 0)
+custom_minimum_size = Vector2(345, 0)
 layout_mode = 2
 
 [node name="SellMargin" type="MarginContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel"]
@@ -92,13 +107,12 @@ theme_override_constants/separation = 10
 
 [node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
 layout_mode = 2
-modulate = Color(0.65, 0.92, 0.78, 1)
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 15
 text = "VENTE DES MINERAIS"
 
 [node name="BagWeightLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "Sac à dos : 0 / 15 poids"
 
 [node name="BagBar" type="ProgressBar" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
@@ -110,23 +124,24 @@ show_percentage = false
 [node name="OreListVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 7
 
-[node name="DroneReserveLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
+[node name="DroneReserveCard" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
 layout_mode = 2
-modulate = Color(0.45, 0.88, 1, 1)
-theme_override_font_sizes/font_size = 14
-text = "Réserve Drones : $0"
+
+[node name="DroneReserveLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/DroneReserveCard"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Réserve Drones : $0 (0 actifs)"
 
 [node name="SellAllButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
-text = "Sac vide"
+text = "Rien à vendre"
 
 [node name="ServiceHint" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
 layout_mode = 2
-modulate = Color(0.62, 0.85, 0.95, 0.85)
 theme_override_font_sizes/font_size = 12
 text = "Carburant jetpack et torches rechargés gratuitement en surface."
 autowrap_mode = 3
@@ -148,9 +163,8 @@ theme_override_constants/separation = 10
 
 [node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox"]
 layout_mode = 2
-modulate = Color(0.62, 0.86, 1, 1)
-theme_override_font_sizes/font_size = 17
-text = "BOUTIQUE D'AMÉLIORATIONS"
+theme_override_font_sizes/font_size = 15
+text = "ATELIER & AMÉLIORATIONS"
 
 [node name="Scroll" type="ScrollContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox"]
 layout_mode = 2

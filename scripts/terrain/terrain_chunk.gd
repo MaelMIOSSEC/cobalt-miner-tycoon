@@ -13,6 +13,7 @@ const ISO_LEVEL: float = GameConfig.ISO_LEVEL
 var chunk_coord: Vector3i = Vector3i.ZERO
 var world_origin: Vector3 = Vector3.ZERO
 var densities: PackedFloat32Array = PackedFloat32Array()
+var wear: PackedFloat32Array = PackedFloat32Array()
 var is_dirty: bool = false
 var has_geometry: bool = false
 
@@ -47,6 +48,8 @@ func setup(coord: Vector3i, generator: TerrainGenerator, material: Material) -> 
 	add_child(_collision_shape)
 
 	densities.resize(GRID_SIZE * GRID_SIZE * GRID_SIZE)
+	wear.resize(GRID_SIZE * GRID_SIZE * GRID_SIZE)
+	wear.fill(0.0)
 	initialize_densities()
 
 
@@ -81,6 +84,15 @@ func get_local_density(lx: int, ly: int, lz: int) -> float:
 
 func set_local_density(lx: int, ly: int, lz: int, value: float) -> void:
 	densities[lx + ly * GRID_SIZE + lz * GRID_SLICE] = value
+
+
+func get_local_wear(lx: int, ly: int, lz: int) -> float:
+	return wear[lx + ly * GRID_SIZE + lz * GRID_SLICE]
+
+
+func add_local_wear(lx: int, ly: int, lz: int, amount: float) -> void:
+	var idx: int = lx + ly * GRID_SIZE + lz * GRID_SLICE
+	wear[idx] = minf(1.0, wear[idx] + amount)
 
 
 func rebuild_mesh() -> void:
@@ -208,6 +220,11 @@ func rebuild_mesh() -> void:
 							t = clampf((ISO_LEVEL - va) / denom, 0.0, 1.0)
 						edge_verts[e] = c_pos[ia].lerp(c_pos[ib], t)
 
+				var cell_wear: float = (
+					wear[x + y0z0] + wear[x1 + y0z0] + wear[x1 + y0z1] + wear[x + y0z1] +
+					wear[x + y1z0] + wear[x1 + y1z0] + wear[x1 + y1z1] + wear[x + y1z1]
+				) * 0.125
+
 				var tris: Array = tri_table[cube_index]
 				var tri_len: int = tris.size()
 				var i: int = 0
@@ -226,6 +243,10 @@ func rebuild_mesh() -> void:
 
 					var centroid_world: Vector3 = origin + (v0 + v1 + v2) * 0.33333334
 					var col: Color = _generator.get_surface_color(centroid_world, n)
+					# Encode l'intensité de destruction [0..1] dans le canal alpha pour le shader stylisé
+					var surface_y: float = _generator.get_surface_height(centroid_world.x, centroid_world.z)
+					var depth_exposed: float = smoothstep(0.18, 2.35, maxf(0.0, surface_y - centroid_world.y))
+					col.a = clampf(maxf(col.a, maxf(cell_wear, depth_exposed)), 0.0, 1.0)
 
 					vertices.append(v0)
 					vertices.append(v1)
