@@ -215,6 +215,7 @@ func _ensure_input_actions() -> void:
 		"interact": [KEY_E],
 		"throw_dynamite": [KEY_G],
 		"surface_recall": [KEY_R],
+		"toggle_camera_view": [KEY_V],
 		"pause": [KEY_ESCAPE],
 	}
 

@@ -13,10 +13,13 @@ signal target_prompt_changed(prompt: String)
 
 const TORCH_SCENE: PackedScene = preload("res://scenes/player/torch.tscn")
 const DYNAMITE_SCENE: PackedScene = preload("res://scenes/entities/dynamite.tscn")
+const PLAYER_MESH_BUILDER: Script = preload("res://scripts/player/player_mesh_builder.gd")
 const MAX_WORLD_TORCHES: int = 48
 const RECALL_HOLD_DURATION: float = 1.5
 const BASE_FOV: float = 78.0
 const JETPACK_FOV: float = 82.0
+const THIRD_PERSON_ARM_LENGTH: float = 3.1
+const THIRD_PERSON_SHOULDER_OFFSET: Vector3 = Vector3(0.42, 0.22, 0.0)
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -46,6 +49,26 @@ var _spark_material: StandardMaterial3D
 var _debris_mesh: BoxMesh
 var _active_particles: Array[Dictionary] = []
 
+# Corps 3D du joueur + bascule 1re / 3e personne [V]
+var _is_third_person: bool = false
+var _camera_spring: SpringArm3D
+var _body_root: Node3D
+var _body_head_pivot: Node3D
+var _left_leg_pivot: Node3D
+var _right_leg_pivot: Node3D
+var _left_arm_pivot: Node3D
+var _right_arm_pivot: Node3D
+var _right_hand_socket: Node3D
+var _jetpack_flames: Node3D
+var _cobalt_crystals: Node3D
+var _hip_dynamite: Node3D
+var _hip_torch: Node3D
+var _headlamp_lens_mat: StandardMaterial3D
+var _tp_tool_tier: int = 0
+var _walk_cycle: float = 0.0
+var _tp_swing_timer: float = 0.0
+var _body_anim_time: float = 0.0
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -54,10 +77,18 @@ func _ready() -> void:
 
 	dig_ray.target_position = Vector3(0.0, 0.0, -GameConfig.BASE_DIG_RANGE)
 	_setup_fx_resources()
+	_setup_player_body_and_camera()
 
 	jetpack.fuel_depleted.connect(_on_jetpack_fuel_depleted)
 	GameState.headlamp_changed.connect(_on_headlamp_changed)
+	GameState.backpack_changed.connect(_on_player_gear_changed_3)
+	GameState.dynamite_changed.connect(_on_player_gear_changed_1)
+	GameState.torches_changed.connect(_on_player_gear_changed_2)
+	GameState.equipment_changed.connect(_sync_third_person_tool)
 	_sync_headlamp()
+	_sync_player_gear_visuals()
+	_sync_third_person_tool()
+	_apply_camera_mode()
 	set_mouse_captured(true)
 
 
@@ -132,6 +163,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_throw_dynamite()
 		return
 
+	if event.is_action_pressed("toggle_camera_view"):
+		_toggle_camera_view()
+		return
+
 	if event.is_action_pressed("interact") and is_instance_valid(_aimed_chest) and not _aimed_chest.is_opened:
 		_aimed_chest.interact_open()
 		get_viewport().set_input_as_handled()
@@ -203,6 +238,8 @@ func _physics_process(delta: float) -> void:
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
 	tool_view.update_view_model(delta, horiz_speed, is_on_floor(), is_mining_held, has_mine_hit, mine_hit_pos)
+	_update_player_body_animation(delta, horiz_speed, is_on_floor(), jetpack_active, is_mining_held)
+	_update_camera_rig(delta)
 
 	move_and_slide()
 
@@ -252,6 +289,7 @@ func _try_dig() -> void:
 		var ore: OreNode = col_node as OreNode
 		_dig_cooldown = GameState.get_dig_interval()
 		tool_view.trigger_swing()
+		_tp_swing_timer = 0.28
 		var status: String = ore.try_collect(self)
 		if status == "collected":
 			_spawn_burst(hit_point + hit_normal * 0.08, hit_normal, OreData.get_color(ore.ore_type), 10, false)
@@ -274,6 +312,7 @@ func _try_dig() -> void:
 
 	_dig_cooldown = interval
 	tool_view.trigger_swing()
+	_tp_swing_timer = 0.28
 
 	if bool(result["modified"]):
 		var col: Color = terrain_manager.generator.get_surface_color(hit_point, hit_normal)
@@ -370,6 +409,197 @@ func _sync_headlamp() -> void:
 		headlamp_light.spot_range = GameState.get_headlamp_range()
 		headlamp_light.spot_angle = GameState.get_headlamp_angle()
 		headlamp_light.light_energy = GameState.get_headlamp_energy()
+	if _headlamp_lens_mat != null:
+		_headlamp_lens_mat.emission_energy_multiplier = 6.5 if is_on else 0.35
+
+
+# ==============================================================================
+# CORPS 3D DU JOUEUR, ANIMATIONS & CAMÉRA 1RE / 3E PERSONNE [V]
+# ==============================================================================
+
+func _setup_player_body_and_camera() -> void:
+	# SpringArm3D pour la vue 3e personne (évite tout passage dans les parois)
+	_camera_spring = SpringArm3D.new()
+	_camera_spring.name = "ThirdPersonSpringArm"
+	_camera_spring.collision_mask = 3 # Terrain (1) + Avant-poste (2)
+	_camera_spring.spring_length = 0.0
+	_camera_spring.margin = 0.22
+	_camera_spring.add_excluded_object(get_rid())
+	head.add_child(_camera_spring)
+
+	var parts: Dictionary = PLAYER_MESH_BUILDER.call("build_player", self) as Dictionary
+	_body_root = parts["root"] as Node3D
+	_body_head_pivot = parts["head"] as Node3D
+	_left_leg_pivot = parts["left_leg"] as Node3D
+	_right_leg_pivot = parts["right_leg"] as Node3D
+	_left_arm_pivot = parts["left_arm"] as Node3D
+	_right_arm_pivot = parts["right_arm"] as Node3D
+	_right_hand_socket = parts["right_hand_socket"] as Node3D
+	_jetpack_flames = parts["jetpack_flames"] as Node3D
+	_cobalt_crystals = parts["cobalt_crystals"] as Node3D
+	_hip_dynamite = parts["dynamite_node"] as Node3D
+	_hip_torch = parts["torch_node"] as Node3D
+	_headlamp_lens_mat = parts["headlamp_mat"] as StandardMaterial3D
+
+
+func _toggle_camera_view() -> void:
+	_is_third_person = not _is_third_person
+	_apply_camera_mode()
+	var mode_txt: String = "Caméra 3e personne [V]" if _is_third_person else "Caméra 1re personne [V]"
+	dig_feedback.emit(mode_txt, false)
+
+
+func _apply_camera_mode() -> void:
+	if is_instance_valid(_body_root):
+		_body_root.visible = _is_third_person
+	if is_instance_valid(tool_view):
+		tool_view.visible = not _is_third_person
+
+	if is_instance_valid(_camera_spring) and is_instance_valid(camera):
+		if _is_third_person:
+			if camera.get_parent() != _camera_spring:
+				camera.reparent(_camera_spring, false)
+			_camera_spring.position = THIRD_PERSON_SHOULDER_OFFSET
+			_camera_spring.spring_length = THIRD_PERSON_ARM_LENGTH
+			camera.position = Vector3.ZERO
+			camera.rotation = Vector3.ZERO
+		else:
+			if camera.get_parent() != head:
+				camera.reparent(head, false)
+			_camera_spring.position = Vector3.ZERO
+			_camera_spring.spring_length = 0.0
+			camera.position = Vector3.ZERO
+			camera.rotation = Vector3.ZERO
+
+
+func _update_camera_rig(_delta: float) -> void:
+	if not is_instance_valid(dig_ray):
+		return
+	var extra_dist: float = camera.global_position.distance_to(head.global_position) if _is_third_person else 0.0
+	dig_ray.target_position = Vector3(0.0, 0.0, -(GameConfig.BASE_DIG_RANGE + extra_dist))
+
+
+func _update_player_body_animation(
+	delta: float,
+	horiz_speed: float,
+	on_floor: bool,
+	jetpack_active: bool,
+	is_mining_held: bool
+) -> void:
+	_body_anim_time += delta
+	if _tp_swing_timer > 0.0:
+		_tp_swing_timer = maxf(0.0, _tp_swing_timer - delta)
+
+	if not _is_third_person or not is_instance_valid(_body_root):
+		return
+
+	if is_instance_valid(_body_head_pivot):
+		_body_head_pivot.rotation.x = clampf(_pitch * 0.55, deg_to_rad(-38.0), deg_to_rad(38.0))
+
+	# Cycle de marche / vol
+	var target_l_leg: float = 0.0
+	var target_r_leg: float = 0.0
+	var target_l_arm: float = 0.0
+	var target_r_arm: float = 0.0
+
+	if not on_floor:
+		target_l_leg = 0.24
+		target_r_leg = -0.18
+		target_l_arm = -0.25
+		target_r_arm = 0.35
+	elif horiz_speed > 0.35:
+		_walk_cycle += delta * (horiz_speed * 2.1)
+		var stride: float = sin(_walk_cycle) * clampf(horiz_speed / GameConfig.PLAYER_WALK_SPEED, 0.25, 1.0)
+		target_l_leg = stride * 0.58
+		target_r_leg = -stride * 0.58
+		target_l_arm = -stride * 0.42
+		target_r_arm = stride * 0.32
+
+	# Bras droit tendu / animé pour tenir l'outil et frapper au minage
+	if is_mining_held or _tp_swing_timer > 0.0:
+		var swing_wave: float = sin(_body_anim_time * 16.0) * 0.52
+		target_r_arm = 0.95 + _pitch * 0.55 + swing_wave
+	else:
+		target_r_arm = maxf(target_r_arm, 0.48 + _pitch * 0.25)
+
+	var blend: float = clampf(delta * 14.0, 0.0, 1.0)
+	if is_instance_valid(_left_leg_pivot):
+		_left_leg_pivot.rotation.x = lerpf(_left_leg_pivot.rotation.x, target_l_leg, blend)
+	if is_instance_valid(_right_leg_pivot):
+		_right_leg_pivot.rotation.x = lerpf(_right_leg_pivot.rotation.x, target_r_leg, blend)
+	if is_instance_valid(_left_arm_pivot):
+		_left_arm_pivot.rotation.x = lerpf(_left_arm_pivot.rotation.x, target_l_arm, blend)
+	if is_instance_valid(_right_arm_pivot):
+		_right_arm_pivot.rotation.x = lerpf(_right_arm_pivot.rotation.x, target_r_arm, blend)
+
+	# Flammes du jetpack dorsal lors de la poussée
+	if is_instance_valid(_jetpack_flames):
+		_jetpack_flames.visible = jetpack_active
+		if jetpack_active:
+			var flicker: float = 0.85 + sin(_body_anim_time * 48.0) * 0.28
+			_jetpack_flames.scale = Vector3(1.0, flicker, 1.0)
+
+
+func _on_player_gear_changed_1(_v: int) -> void:
+	_sync_player_gear_visuals()
+
+
+func _on_player_gear_changed_2(_a: int, _b: int) -> void:
+	_sync_player_gear_visuals()
+
+
+func _on_player_gear_changed_3(_u: int, _c: int, _v: int) -> void:
+	_sync_player_gear_visuals()
+
+
+func _sync_player_gear_visuals() -> void:
+	if is_instance_valid(_hip_dynamite):
+		_hip_dynamite.visible = GameState.dynamite_count > 0
+	if is_instance_valid(_hip_torch):
+		_hip_torch.visible = GameState.torches > 0
+	if is_instance_valid(_cobalt_crystals):
+		var used: float = float(GameState.get_backpack_used_weight())
+		var cap: float = maxf(1.0, float(GameState.get_backpack_capacity()))
+		var ratio: float = clampf(used / cap, 0.0, 1.0)
+		_cobalt_crystals.visible = used > 0.0
+		_cobalt_crystals.scale = Vector3.ONE * lerpf(0.35, 1.15, ratio)
+
+
+func _sync_third_person_tool() -> void:
+	if not is_instance_valid(_right_hand_socket):
+		return
+	if _tp_tool_tier == GameState.tool_tier:
+		return
+	_tp_tool_tier = GameState.tool_tier
+
+	for child: Node in _right_hand_socket.get_children():
+		child.queue_free()
+
+	var holder: Node3D = Node3D.new()
+	holder.name = "ThirdPersonToolHolder"
+	_right_hand_socket.add_child(holder)
+
+	match GameState.tool_tier:
+		1:
+			holder.basis = Basis(Vector3.RIGHT, deg_to_rad(100.0)) * Basis(Vector3.UP, PI)
+			holder.scale = Vector3.ONE * 0.82
+			var shovel: Node3D = ShovelMeshBuilder.build_shovel(holder)
+			shovel.position = Vector3(0.0, -0.78, 0.0)
+		2:
+			holder.basis = Basis(Vector3.RIGHT, deg_to_rad(-18.0)) * Basis(Vector3.UP, PI * 0.5)
+			holder.scale = Vector3.ONE * 0.85
+			var pickaxe: Node3D = PickaxeMeshBuilder.build_pickaxe(holder)
+			pickaxe.position = Vector3(0.0, -0.34, 0.0)
+		3:
+			holder.basis = Basis(Vector3.RIGHT, PI * 0.5)
+			holder.scale = Vector3.ONE * 0.72
+			var jh_parts: Dictionary = JackhammerMeshBuilder.build_jackhammer(holder)
+			(jh_parts["root"] as Node3D).position = Vector3(0.0, -0.68, 0.0)
+		_:
+			holder.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
+			holder.scale = Vector3.ONE * 0.78
+			var drill_parts: Dictionary = DrillArmMeshBuilder.build_drill_arm(holder)
+			(drill_parts["root"] as Node3D).position = Vector3(0.0, -0.66, 0.0)
 
 
 func _on_jetpack_fuel_depleted() -> void:
