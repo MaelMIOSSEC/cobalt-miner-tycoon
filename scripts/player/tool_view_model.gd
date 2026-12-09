@@ -84,15 +84,15 @@ func update_view_model(
 			target_pos.y += cos(_vibration_time * 1.7) * 0.014
 			target_pos.z += sin(_vibration_time) * 0.022
 			if is_instance_valid(_chisel_node):
-				_chisel_node.position.z = -0.30 - sin(_vibration_time) * 0.055
+				_chisel_node.position.y = -0.022 - sin(_vibration_time) * 0.036
 		elif is_instance_valid(_chisel_node):
-			_chisel_node.position.z = lerpf(_chisel_node.position.z, -0.30, clampf(delta * 15.0, 0.0, 1.0))
+			_chisel_node.position.y = lerpf(_chisel_node.position.y, 0.0, clampf(delta * 15.0, 0.0, 1.0))
 	elif _current_tier == 4:
 		# Foreuse laser : rotation des anneaux + recul léger + faisceau laser actif
 		var target_spin: float = 14.0 if is_mining else 1.8
 		_spin_speed = lerpf(_spin_speed, target_spin, clampf(delta * 7.0, 0.0, 1.0))
 		if is_instance_valid(_spinner_node):
-			_spinner_node.rotate_z(_spin_speed * delta)
+			_spinner_node.rotate_y(_spin_speed * delta)
 		if is_mining:
 			_vibration_time += delta * 36.0
 			target_pos.z += 0.032 + sin(_vibration_time) * 0.005
@@ -152,103 +152,61 @@ func rebuild_for_tier(tier: int) -> void:
 
 
 func _build_shovel() -> void:
-	var mat_wood: StandardMaterial3D = _make_mat(Color(0.48, 0.31, 0.17), 0.85, 0.0)
-	var mat_iron: StandardMaterial3D = _make_mat(Color(0.64, 0.68, 0.72), 0.36, 0.78)
-	var mat_grip: StandardMaterial3D = _make_mat(Color(0.22, 0.22, 0.24), 0.7, 0.2)
+	var shovel_holder: Node3D = Node3D.new()
+	shovel_holder.name = "ShovelHolder"
+	# Oriente la pelle Blender (lame en bas Y=0, poignée en D en Y=1.11, creux face +Z)
+	# en prise FPS : poignée en main (+Z/-Y), lame pointue vers l'avant (-Z/+Y), creux vers le haut/joueur.
+	shovel_holder.basis = Basis(Vector3.RIGHT, deg_to_rad(122.0)) * Basis(Vector3.UP, PI)
+	shovel_holder.scale = Vector3.ONE * 0.72
+	_model_root.add_child(shovel_holder)
 
-	_add_cylinder(_model_root, 0.022, 0.024, 0.56, Vector3.ZERO, Vector3(58.0, 0.0, 0.0), mat_wood)
-	_add_box(_model_root, Vector3(0.11, 0.026, 0.026), Vector3(0.0, -0.15, 0.24), Vector3.ZERO, mat_grip)
-	_add_box(_model_root, Vector3(0.165, 0.024, 0.23), Vector3(0.0, 0.17, -0.32), Vector3(-32.0, 0.0, 0.0), mat_iron)
-	_add_box(_model_root, Vector3(0.055, 0.04, 0.08), Vector3(0.0, 0.13, -0.22), Vector3(-32.0, 0.0, 0.0), mat_iron)
+	var shovel: Node3D = ShovelMeshBuilder.build_shovel(shovel_holder)
+	shovel.position = Vector3(0.0, -0.56, 0.0)
 
 
 func _build_pickaxe() -> void:
-	var mat_wood: StandardMaterial3D = _make_mat(Color(0.42, 0.25, 0.13), 0.85, 0.0)
-	var mat_steel: StandardMaterial3D = _make_mat(Color(0.72, 0.76, 0.82), 0.26, 0.88)
-	var mat_dark: StandardMaterial3D = _make_mat(Color(0.22, 0.24, 0.28), 0.45, 0.7)
+	var pickaxe_holder: Node3D = Node3D.new()
+	pickaxe_holder.name = "PickaxeHolder"
+	# Oriente la pioche Blender (manche +Y, pointe effilée +X, panne plate -X)
+	# en prise FPS : pointe longue vers l'avant (-Z), panne vers l'arrière (+Z),
+	# manche légèrement incliné vers l'avant (-14°) prêt à frapper la roche.
+	pickaxe_holder.basis = Basis(Vector3.RIGHT, deg_to_rad(-14.0)) * Basis(Vector3.UP, PI * 0.5)
+	pickaxe_holder.scale = Vector3.ONE * 0.78
+	_model_root.add_child(pickaxe_holder)
 
-	# Manche vertical-incliné
-	_add_cylinder(_model_root, 0.023, 0.025, 0.62, Vector3(0.0, -0.02, 0.0), Vector3(16.0, 0.0, 0.0), mat_wood)
-	# Tête centrale
-	_add_box(_model_root, Vector3(0.08, 0.085, 0.10), Vector3(0.0, 0.26, -0.08), Vector3(16.0, 0.0, 0.0), mat_dark)
-	# Pointe avant longue et affûtée
-	_add_box(_model_root, Vector3(0.045, 0.052, 0.24), Vector3(0.0, 0.25, -0.22), Vector3(28.0, 0.0, 0.0), mat_steel)
-	var front_tip: MeshInstance3D = MeshInstance3D.new()
-	var prism: PrismMesh = PrismMesh.new()
-	prism.size = Vector3(0.042, 0.12, 0.048)
-	front_tip.mesh = prism
-	front_tip.material_override = mat_steel
-	front_tip.position = Vector3(0.0, 0.19, -0.36)
-	front_tip.rotation_degrees = Vector3(-72.0, 0.0, 0.0)
-	_model_root.add_child(front_tip)
-	# Contre-pointe arrière
-	_add_box(_model_root, Vector3(0.05, 0.048, 0.18), Vector3(0.0, 0.28, 0.05), Vector3(-6.0, 0.0, 0.0), mat_steel)
+	var pickaxe: Node3D = PickaxeMeshBuilder.build_pickaxe(pickaxe_holder)
+	pickaxe.position = Vector3(0.0, -0.46, 0.0)
 
 
 func _build_jackhammer() -> void:
-	var mat_yellow: StandardMaterial3D = _make_mat(Color(0.95, 0.70, 0.12), 0.38, 0.35)
-	var mat_steel: StandardMaterial3D = _make_mat(Color(0.60, 0.64, 0.70), 0.30, 0.85)
-	var mat_dark: StandardMaterial3D = _make_mat(Color(0.16, 0.17, 0.20), 0.65, 0.35)
-	var mat_tip: StandardMaterial3D = _make_emissive(Color(1.0, 0.68, 0.25), Color(1.0, 0.45, 0.10), 1.6)
+	var jh_holder: Node3D = Node3D.new()
+	jh_holder.name = "JackhammerHolder"
+	# Oriente le marteau-piqueur Blender (burin -Y, poignées en T +Y, gâchette à droite +X)
+	# en prise FPS : burin droit devant (-Z), poignées côté joueur (+Z).
+	jh_holder.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	jh_holder.scale = Vector3.ONE * 0.78
+	_model_root.add_child(jh_holder)
 
-	# Bloc moteur jaune chantier
-	_add_box(_model_root, Vector3(0.14, 0.15, 0.28), Vector3(0.0, 0.04, 0.02), Vector3.ZERO, mat_yellow)
-	_add_box(_model_root, Vector3(0.155, 0.035, 0.20), Vector3(0.0, 0.04, 0.02), Vector3.ZERO, mat_dark)
-	# Poignées latérales
-	_add_cylinder(_model_root, 0.018, 0.018, 0.32, Vector3(0.0, 0.10, 0.14), Vector3(0.0, 0.0, 90.0), mat_dark)
-	# Cylindre pneumatique avant
-	_add_cylinder(_model_root, 0.052, 0.058, 0.18, Vector3(0.0, 0.03, -0.18), Vector3(90.0, 0.0, 0.0), mat_dark)
-
-	# Burin vibrant animé
-	_chisel_node = Node3D.new()
-	_chisel_node.position = Vector3(0.0, 0.03, -0.30)
-	_model_root.add_child(_chisel_node)
-	_add_cylinder(_chisel_node, 0.022, 0.026, 0.24, Vector3.ZERO, Vector3(90.0, 0.0, 0.0), mat_steel)
-	_add_cylinder(_chisel_node, 0.004, 0.022, 0.08, Vector3(0.0, 0.0, -0.15), Vector3(90.0, 0.0, 0.0), mat_tip)
+	var parts: Dictionary = JackhammerMeshBuilder.build_jackhammer(jh_holder)
+	var jh_root: Node3D = parts["root"] as Node3D
+	jh_root.position = Vector3(0.0, -0.58, 0.0)
+	_chisel_node = parts["chisel"] as Node3D
 
 
 func _build_laser_drill() -> void:
-	var mat_titanium: StandardMaterial3D = _make_mat(Color(0.24, 0.28, 0.35), 0.28, 0.85)
-	var mat_silver: StandardMaterial3D = _make_mat(Color(0.75, 0.80, 0.88), 0.22, 0.9)
-	var mat_cobalt: StandardMaterial3D = _make_emissive(Color(0.22, 0.72, 1.0), Color(0.14, 0.62, 1.0), 3.4)
+	var drill_holder: Node3D = Node3D.new()
+	drill_holder.name = "DrillArmHolder"
+	# Oriente le bras-foreuse Blender (buse -Y, manchette +Y, réacteur Cobalt +Z)
+	# en prise FPS : buse droit devant (-Z), manchette côté bras (+Z), réacteur lumineux sur le dessus (+Y).
+	drill_holder.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
+	drill_holder.scale = Vector3.ONE * 0.78
+	_model_root.add_child(drill_holder)
 
-	# Châssis futuriste titane
-	_add_box(_model_root, Vector3(0.14, 0.14, 0.34), Vector3(0.0, 0.03, 0.02), Vector3.ZERO, mat_titanium)
-	_add_box(_model_root, Vector3(0.155, 0.045, 0.26), Vector3(0.0, 0.05, 0.0), Vector3.ZERO, mat_silver)
-	# Noyau énergétique bleu Cobalt
-	_add_cylinder(_model_root, 0.036, 0.036, 0.24, Vector3(0.0, 0.09, -0.02), Vector3(90.0, 0.0, 0.0), mat_cobalt)
-	# Canon avant
-	_add_cylinder(_model_root, 0.044, 0.056, 0.24, Vector3(0.0, 0.03, -0.24), Vector3(90.0, 0.0, 0.0), mat_titanium)
-
-	# Anneaux rotatifs lumineux autour du canon
-	_spinner_node = Node3D.new()
-	_spinner_node.position = Vector3(0.0, 0.03, -0.26)
-	_model_root.add_child(_spinner_node)
-
-	var ring: MeshInstance3D = MeshInstance3D.new()
-	var torus: TorusMesh = TorusMesh.new()
-	torus.inner_radius = 0.058
-	torus.outer_radius = 0.078
-	ring.mesh = torus
-	ring.material_override = mat_cobalt
-	ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	_spinner_node.add_child(ring)
-
-	for angle_deg: float in [0.0, 120.0, 240.0]:
-		var rad: float = deg_to_rad(angle_deg)
-		_add_box(
-			_spinner_node,
-			Vector3(0.024, 0.024, 0.11),
-			Vector3(cos(rad) * 0.072, sin(rad) * 0.072, -0.02),
-			Vector3.ZERO,
-			mat_silver
-		)
-
-	# Buse d'émission du faisceau
-	_muzzle_node = Node3D.new()
-	_muzzle_node.position = Vector3(0.0, 0.03, -0.39)
-	_model_root.add_child(_muzzle_node)
-	_add_cylinder(_muzzle_node, 0.024, 0.038, 0.06, Vector3.ZERO, Vector3(90.0, 0.0, 0.0), mat_cobalt)
+	var parts: Dictionary = DrillArmMeshBuilder.build_drill_arm(drill_holder)
+	var drill_root: Node3D = parts["root"] as Node3D
+	drill_root.position = Vector3(0.0, -0.56, 0.0)
+	_spinner_node = parts["spinner"] as Node3D
+	_muzzle_node = parts["muzzle"] as Node3D
 
 
 func _setup_laser_beam() -> void:
@@ -283,14 +241,6 @@ func _setup_laser_beam() -> void:
 	add_child(_beam_impact_light)
 
 
-func _make_mat(col: Color, rough: float, metal: float) -> StandardMaterial3D:
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.roughness = rough
-	mat.metallic = metal
-	return mat
-
-
 func _make_emissive(col: Color, emission_col: Color, energy: float) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = col
@@ -299,38 +249,3 @@ func _make_emissive(col: Color, emission_col: Color, energy: float) -> StandardM
 	mat.emission_energy_multiplier = energy
 	mat.roughness = 0.2
 	return mat
-
-
-func _add_box(parent: Node3D, size: Vector3, pos: Vector3, rot_deg: Vector3, mat: Material) -> void:
-	var inst: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = size
-	inst.mesh = box
-	inst.material_override = mat
-	inst.position = pos
-	inst.rotation_degrees = rot_deg
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(inst)
-
-
-func _add_cylinder(
-	parent: Node3D,
-	top_r: float,
-	bot_r: float,
-	height: float,
-	pos: Vector3,
-	rot_deg: Vector3,
-	mat: Material
-) -> void:
-	var inst: MeshInstance3D = MeshInstance3D.new()
-	var cyl: CylinderMesh = CylinderMesh.new()
-	cyl.top_radius = top_r
-	cyl.bottom_radius = bot_r
-	cyl.height = height
-	cyl.radial_segments = 10
-	inst.mesh = cyl
-	inst.material_override = mat
-	inst.position = pos
-	inst.rotation_degrees = rot_deg
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(inst)
