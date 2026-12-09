@@ -17,15 +17,19 @@ signal shop_interaction_requested
 var is_player_in_zone: bool = false
 var is_player_in_recharge_zone: bool = false
 var _pad_ring_material: StandardMaterial3D
+var _hopper_label: Label3D
 var _pulse_time: float = 0.0
 
 
 func _ready() -> void:
 	_build_procedural_cabin()
+	_build_receiving_hopper()
 	interaction_area.body_entered.connect(_on_body_entered)
 	interaction_area.body_exited.connect(_on_body_exited)
 	recharge_area.body_entered.connect(_on_recharge_entered)
 	recharge_area.body_exited.connect(_on_recharge_exited)
+	GameState.automation_changed.connect(_on_automation_changed)
+	_refresh_hopper_label()
 
 
 func _process(delta: float) -> void:
@@ -38,6 +42,24 @@ func _process(delta: float) -> void:
 
 func interact() -> void:
 	shop_interaction_requested.emit()
+
+
+func get_hopper_intake_pos() -> Vector3:
+	return to_global(Vector3(-4.45, 0.62, 1.45))
+
+
+func get_hopper_intake_forward() -> Vector3:
+	# Un tapis venant de -X vers +X entre droit dans la trémie
+	return (global_transform.basis.x).normalized()
+
+
+func _on_automation_changed(_dp: int, _ds: int, _md: int, _cp: int, _cs: int, _earn: int) -> void:
+	_refresh_hopper_label()
+
+
+func _refresh_hopper_label() -> void:
+	if is_instance_valid(_hopper_label):
+		_hopper_label.text = "TRÉMIE VENTE AUTO\nConnectez vos tapis\n+$%d" % GameState.automation_total_earnings
 
 
 func _on_body_entered(body: Node3D) -> void:
@@ -196,6 +218,45 @@ func _build_procedural_cabin() -> void:
 	pad_label.position = Vector3(2.3, 0.78, 3.65)
 	pad_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(pad_label)
+
+
+func _build_receiving_hopper() -> void:
+	var mat_steel: StandardMaterial3D = _make_mat(Color(0.14, 0.16, 0.20), 0.42, 0.85)
+	var mat_yellow: StandardMaterial3D = _make_mat(Color(0.92, 0.68, 0.08), 0.34, 0.20)
+	var mat_glow: StandardMaterial3D = StandardMaterial3D.new()
+	mat_glow.albedo_color = Color(0.08, 0.56, 1.0)
+	mat_glow.emission_enabled = true
+	mat_glow.emission = Color(0.06, 0.48, 1.0)
+	mat_glow.emission_energy_multiplier = 2.6
+
+	var hopper_body: StaticBody3D = StaticBody3D.new()
+	hopper_body.name = "ReceivingHopper"
+	hopper_body.collision_layer = 2
+	hopper_body.collision_mask = 0
+	hopper_body.position = Vector3(-3.95, 0.0, 1.45)
+	add_child(hopper_body)
+
+	# Socle + cuve de réception jaune/acier ouverte vers -X et vers le haut
+	_add_box(hopper_body, Vector3(1.15, 0.52, 1.25), Vector3(0.0, 0.26, 0.0), mat_steel, true)
+	_add_box(hopper_body, Vector3(0.10, 0.65, 1.25), Vector3(0.52, 0.84, 0.0), mat_yellow, true) # Paroi fond (+X)
+	_add_box(hopper_body, Vector3(1.10, 0.58, 0.10), Vector3(0.0, 0.80, -0.58), mat_yellow, true) # Paroi -Z
+	_add_box(hopper_body, Vector3(1.10, 0.58, 0.10), Vector3(0.0, 0.80, 0.58), mat_yellow, true) # Paroi +Z
+	# Port de connexion magnétique femelle face -X à Y = 0.62
+	_add_box(hopper_body, Vector3(0.08, 0.06, 0.90), Vector3(-0.52, 0.48, 0.0), mat_steel, false)
+	_add_box(hopper_body, Vector3(0.03, 0.03, 0.58), Vector3(-0.57, 0.48, 0.0), mat_glow, false)
+	for sz: float in [-0.42, 0.42]:
+		_add_box(hopper_body, Vector3(0.08, 0.28, 0.08), Vector3(-0.52, 0.60, sz), mat_steel, false)
+		_add_box(hopper_body, Vector3(0.06, 0.08, 0.025), Vector3(-0.52, 0.58, sz * 1.09), mat_glow, false)
+	# Cadre lumineux intérieur (zone de télé-vente)
+	_add_box(hopper_body, Vector3(0.86, 0.05, 0.96), Vector3(0.02, 0.53, 0.0), mat_glow, false)
+
+	_hopper_label = Label3D.new()
+	_hopper_label.font_size = 30
+	_hopper_label.outline_size = 6
+	_hopper_label.modulate = Color(0.52, 0.94, 1.0)
+	_hopper_label.position = Vector3(-3.95, 1.65, 1.45)
+	_hopper_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(_hopper_label)
 
 
 func _make_mat(col: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:

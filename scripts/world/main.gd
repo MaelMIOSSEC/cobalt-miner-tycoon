@@ -5,7 +5,9 @@ extends Node3D
 ## les minerais/coffres souterrains, l'avant-poste, l'éclairage, le joueur,
 ## l'écran d'accueil avec caméra orbitale, le HUD, la boutique et les modales.
 
-const MINING_DRONE_SCENE: PackedScene = preload("res://scenes/entities/mining_drone.tscn")
+const MINING_ROBOT_SCENE: PackedScene = preload("res://scenes/entities/mining_robot.tscn")
+const AUTOMATION_MANAGER_SCRIPT: Script = preload("res://scripts/systems/automation_manager.gd")
+const BUILD_PLACEMENT_SCRIPT: Script = preload("res://scripts/systems/build_placement_controller.gd")
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun_light: DirectionalLight3D = $SunLight
@@ -28,7 +30,9 @@ const MINING_DRONE_SCENE: PackedScene = preload("res://scenes/entities/mining_dr
 @onready var how_to_play_modal: HowToPlayModal = $HowToPlayModal
 
 var _current_target_prompt: String = ""
-var _active_drones: Array[MiningDrone] = []
+var _active_robots: Array[MiningRobot] = []
+var _automation_manager: Node3D
+var _build_controller: Node3D
 var _in_main_menu: bool = true
 var _menu_cam_time: float = 0.0
 var _modal_return_target: String = "" # "menu" ou "pause"
@@ -65,6 +69,21 @@ func _ready() -> void:
 	# Initialise les ressources souterraines (Fer, Or, Cobalt, Diamant, Coffres)
 	resource_spawner.setup(terrain_manager, player)
 
+	# Initialise les foreuses verticales (max 3), tapis roulants modulaires et pose manuelle
+	_automation_manager = AUTOMATION_MANAGER_SCRIPT.new() as Node3D
+	_automation_manager.name = "AutomationManager"
+	add_child(_automation_manager)
+	_automation_manager.call("setup", terrain_manager, resource_spawner, outpost)
+	_automation_manager.connect("automation_feedback", _on_feedback)
+
+	_build_controller = BUILD_PLACEMENT_SCRIPT.new() as Node3D
+	_build_controller.name = "BuildPlacementController"
+	add_child(_build_controller)
+	_build_controller.call("setup", player, terrain_manager, outpost, _automation_manager)
+	_build_controller.connect("build_feedback", _on_feedback)
+	_build_controller.connect("build_mode_changed", _on_build_mode_changed)
+	player.set_build_controller(_build_controller)
+
 	# Initialise la transition dynamique d'obscurité en profondeur et les réglages graphiques
 	lighting_manager.setup(world_environment, sun_light, player, terrain_manager)
 	GameSettings.settings_changed.connect(_apply_graphics_to_world)
@@ -78,8 +97,9 @@ func _ready() -> void:
 	player.target_prompt_changed.connect(_on_target_prompt_changed)
 
 	resource_spawner.resource_feedback.connect(_on_feedback)
-	GameState.drones_changed.connect(_on_drones_changed)
-	_sync_drones()
+	GameState.robots_changed.connect(_on_robots_changed)
+	GameState.robot_sale_credited.connect(_on_robot_sale_credited)
+	_sync_robots()
 
 	outpost.player_entered_zone.connect(_refresh_prompt)
 	outpost.player_exited_zone.connect(_refresh_prompt)
@@ -166,6 +186,8 @@ func _update_menu_camera(delta: float) -> void:
 func _enter_main_menu() -> void:
 	_in_main_menu = true
 	_modal_return_target = ""
+	if is_instance_valid(_build_controller):
+		_build_controller.call("exit_build_mode")
 	player.is_ui_open = true
 	player.set_mouse_captured(false)
 	hud.set_pause_visible(false)
@@ -203,11 +225,15 @@ func _start_or_resume_from_menu() -> void:
 
 
 func _start_new_game() -> void:
-	# Nettoie les drones, torches et projectiles de l'expédition précédente
-	for d: MiningDrone in _active_drones:
-		if is_instance_valid(d):
-			d.queue_free()
-	_active_drones.clear()
+	# Nettoie les robots, foreuses, tapis, torches et projectiles de l'expédition précédente
+	if is_instance_valid(_build_controller):
+		_build_controller.call("exit_build_mode")
+	if is_instance_valid(_automation_manager):
+		_automation_manager.call("clear_all")
+	for r: MiningRobot in _active_robots:
+		if is_instance_valid(r):
+			r.queue_free()
+	_active_robots.clear()
 	for child: Node in torches_container.get_children():
 		child.queue_free()
 	for child: Node in entities_container.get_children():
@@ -283,6 +309,8 @@ func _perform_emergency_recall() -> void:
 func _open_outpost_shop() -> void:
 	if _in_main_menu or player.is_ui_open:
 		return
+	if is_instance_valid(_build_controller):
+		_build_controller.call("exit_build_mode")
 	player.is_ui_open = true
 	player.set_mouse_captured(false)
 	hud.set_pause_visible(false)
@@ -296,8 +324,8 @@ func _on_shop_closed() -> void:
 	_refresh_prompt()
 
 
-func _on_shop_transaction(message: String) -> void:
-	hud.show_feedback(message, false, 2.4)
+func _on_shop_transaction(message: String, is_warning: bool) -> void:
+	hud.show_feedback(message, is_warning, 2.6)
 
 
 func _on_resume_requested() -> void:
@@ -309,6 +337,10 @@ func _on_feedback(message: String, is_warning: bool) -> void:
 	if _in_main_menu:
 		return
 	hud.show_feedback(message, is_warning, 2.4)
+
+
+func _on_build_mode_changed(active: bool, selected_piece: int) -> void:
+	hud.set_build_mode_status(active, selected_piece)
 
 
 func _on_cursor_mode_changed(captured: bool) -> void:
@@ -347,26 +379,34 @@ func _on_recharge_zone_entered() -> void:
 		hud.show_feedback("Torches rechargées à %d / %d !" % [GameState.torches, GameState.get_max_torches()], false, 1.8)
 
 
-func _on_drones_changed(_count: int, _reserve_value: int) -> void:
-	_sync_drones()
+func _on_robots_changed(_active_count: int, _max_count: int, _total_earnings: int) -> void:
+	_sync_robots()
 
 
-func _sync_drones() -> void:
-	while _active_drones.size() < GameState.drone_count:
-		var idx: int = _active_drones.size()
-		var drone: MiningDrone = MINING_DRONE_SCENE.instantiate() as MiningDrone
-		drones_container.add_child(drone)
-		var angle: float = float(idx) * 1.25
-		drone.global_position = player.global_position + Vector3(cos(angle) * 2.2, 2.4, sin(angle) * 2.2)
-		drone.setup(idx, terrain_manager, resource_spawner, player)
-		drone.drone_harvested.connect(_on_drone_harvested)
-		_active_drones.append(drone)
+func _sync_robots() -> void:
+	var target_count: int = mini(GameState.robot_count, RobotConfig.MAX_ROBOTS)
+	while _active_robots.size() < target_count:
+		var idx: int = _active_robots.size()
+		var robot: MiningRobot = MINING_ROBOT_SCENE.instantiate() as MiningRobot
+		drones_container.add_child(robot)
+		var slot_offset: Vector3 = RobotConfig.get_shop_arrival_offset(idx)
+		var spawn_x: float = outpost.global_position.x + slot_offset.x
+		var spawn_z: float = outpost.global_position.z + slot_offset.z
+		var spawn_y: float = terrain_manager.get_surface_height(spawn_x, spawn_z) + 0.04
+		robot.global_position = Vector3(spawn_x, spawn_y, spawn_z)
+		robot.setup(idx, terrain_manager, resource_spawner, outpost, entities_container)
+		TeleportVFX.spawn(entities_container, robot.global_position, true)
+		_active_robots.append(robot)
 
 
-func _on_drone_harvested(message: String) -> void:
+func _on_robot_sale_credited(robot_id: int, items_sold: int, earned_value: int) -> void:
 	if _in_main_menu:
 		return
-	hud.show_feedback(message, false, 2.0)
+	hud.show_feedback(
+		"Robot #%d : %d minerais vendus au comptoir (+$%d) !" % [robot_id + 1, items_sold, earned_value],
+		false,
+		2.6
+	)
 
 
 func _ensure_input_actions() -> void:
@@ -381,6 +421,16 @@ func _ensure_input_actions() -> void:
 		"interact": [KEY_E],
 		"throw_dynamite": [KEY_G],
 		"surface_recall": [KEY_R],
+		"toggle_camera_view": [KEY_V],
+		"toggle_build_mode": [KEY_B],
+		"rotate_build": [KEY_T],
+		"dismantle_build": [KEY_X],
+		"build_slot_1": [KEY_1],
+		"build_slot_2": [KEY_2],
+		"build_slot_3": [KEY_3],
+		"build_slot_4": [KEY_4],
+		"build_slot_5": [KEY_5],
+		"build_slot_6": [KEY_6],
 		"pause": [KEY_ESCAPE],
 	}
 

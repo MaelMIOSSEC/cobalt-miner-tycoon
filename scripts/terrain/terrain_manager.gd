@@ -10,7 +10,7 @@ signal dig_blocked(world_pos: Vector3, required_hardness: int)
 signal chunk_created(chunk_coord: Vector3i)
 
 const MAX_SYNC_REBUILDS: int = 8
-const MAX_FRAME_REBUILDS: int = 6
+const MAX_FRAME_REBUILDS: int = 3
 
 var generator: TerrainGenerator
 var _terrain_material: ShaderMaterial
@@ -26,7 +26,7 @@ func _ready() -> void:
 	_generate_initial_surface()
 
 
-func _process(_delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if _dirty_queue.is_empty():
 		return
 	var rebuilt: int = 0
@@ -34,7 +34,7 @@ func _process(_delta: float) -> void:
 		var coord: Vector3i = _dirty_queue.pop_front()
 		_dirty_set.erase(coord)
 		var chunk: TerrainChunk = _chunks.get(coord, null)
-		if chunk != null and chunk.is_dirty:
+		if chunk != null and is_instance_valid(chunk) and chunk.is_dirty:
 			chunk.rebuild_mesh()
 			rebuilt += 1
 
@@ -147,7 +147,13 @@ func get_density_at(world_pos: Vector3) -> float:
 	return lerpf(dxy0, dxy1, tz)
 
 
-func dig_sphere(world_center: Vector3, radius: float, strength: float, tool_tier: int) -> Dictionary:
+func dig_sphere(
+	world_center: Vector3,
+	radius: float,
+	strength: float,
+	tool_tier: int,
+	defer_rebuild: bool = false
+) -> Dictionary:
 	var vs: float = GameConfig.VOXEL_SIZE
 	var s: int = GameConfig.CHUNK_SIZE
 	var pad_radius: float = radius + vs * 0.5
@@ -253,12 +259,13 @@ func dig_sphere(world_center: Vector3, radius: float, strength: float, tool_tier
 	for coord: Vector3i in touched_chunks:
 		_ensure_neighborhood(coord)
 
-	# Reconstruction synchrone rapide (ou lissée sur plusieurs frames pour gros cratères)
+	# Reconstruction synchrone pour le joueur, ou lissée en file pour les robots autonomes
+	# afin d'éviter les pics Jolt Physics (create_trimesh_shape) en concurrence.
 	var sync_count: int = 0
 	for coord: Vector3i in touched_chunks:
 		var chunk: TerrainChunk = _chunks.get(coord, null)
-		if chunk != null and chunk.is_dirty:
-			if sync_count < MAX_SYNC_REBUILDS:
+		if chunk != null and is_instance_valid(chunk) and chunk.is_dirty:
+			if not defer_rebuild and sync_count < MAX_SYNC_REBUILDS:
 				chunk.rebuild_mesh()
 				sync_count += 1
 			else:

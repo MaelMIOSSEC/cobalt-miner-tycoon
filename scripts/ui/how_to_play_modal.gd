@@ -83,7 +83,7 @@ func _populate_rules() -> void:
 		},
 		{
 			"title": "3. Vendez & améliorez au comptoir",
-			"desc": "Remontez au comptoir [E] pour vendre votre sac, acheter outils, drones, dynamite et recharger gratuitement jetpack & torches.",
+			"desc": "Remontez au comptoir [E] pour vendre votre sac, acheter outils, robots IA (4 max), foreuses verticales (3 max), tapis roulants [B] et recharger gratuitement jetpack & torches.",
 			"accent": UIPalette.SUCCESS,
 		},
 		{

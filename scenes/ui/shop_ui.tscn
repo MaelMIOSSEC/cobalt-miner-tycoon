@@ -132,7 +132,8 @@ layout_mode = 2
 [node name="DroneReserveLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/DroneReserveCard"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "Réserve Drones : $0 (0 actifs)"
+text = "Robots IA : 0 / 4 ($0)  |  Foreuses : 0 / 3 ($0)"
+autowrap_mode = 3
 
 [node name="SellAllButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
 custom_minimum_size = Vector2(0, 50)

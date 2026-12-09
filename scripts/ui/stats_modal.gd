@@ -166,7 +166,9 @@ func _build_equipment_rows() -> void:
 	_equip_values["backpack"] = _add_stat_line(equip_list, "Capacité du sac", UIPalette.TEXT_PRIMARY)
 	_equip_values["jetpack"] = _add_stat_line(equip_list, "Jetpack", UIPalette.COBALT_GLOW)
 	_equip_values["lighting"] = _add_stat_line(equip_list, "Lampe & Torches", UIPalette.AMBER_SOFT)
-	_equip_values["drones"] = _add_stat_line(equip_list, "Flotte de drones", UIPalette.COBALT_ELECTRIC)
+	_equip_values["drones"] = _add_stat_line(equip_list, "Robots mineurs IA", UIPalette.COBALT_ELECTRIC)
+	_equip_values["drills"] = _add_stat_line(equip_list, "Foreuses verticales", UIPalette.AMBER_WARM)
+	_equip_values["conveyors"] = _add_stat_line(equip_list, "Tapis roulants", UIPalette.COBALT_GLOW)
 
 	var sep: HSeparator = HSeparator.new()
 	equip_list.add_child(sep)
@@ -216,7 +218,9 @@ func refresh() -> void:
 	(_equip_values["jetpack"] as Label).text = "Niv. %d (%d carb.)" % [GameState.jetpack_level, int(GameState.get_max_fuel())]
 	var light_txt: String = "Niv. %d (%d torches)" % [GameState.lighting_level, GameState.get_max_torches()] if GameState.is_headlamp_unlocked() else "Torches seules (%d)" % GameState.get_max_torches()
 	(_equip_values["lighting"] as Label).text = light_txt
-	(_equip_values["drones"] as Label).text = "%d / %d actifs" % [GameState.drone_count, GameState.MAX_DRONES]
+	(_equip_values["drones"] as Label).text = "%d / %d actifs ($%d)" % [GameState.robot_count, GameState.MAX_ROBOTS, GameState.robot_total_earnings]
+	(_equip_values["drills"] as Label).text = "%d / %d posées (Stock : %d)" % [GameState.drills_placed, GameState.MAX_DRILLS, GameState.drill_inventory]
+	(_equip_values["conveyors"] as Label).text = "%d posés (Stock : %d)" % [GameState.conveyors_placed, GameState.conveyor_inventory]
 	(_equip_values["upgrades"] as Label).text = "%d" % GameState.total_upgrades_bought
 	(_equip_values["torches"] as Label).text = "%d" % GameState.total_torches_placed
 	(_equip_values["dynamite"] as Label).text = "%d" % GameState.total_dynamites_thrown

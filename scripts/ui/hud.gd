@@ -82,6 +82,15 @@ var _keycap_style: StyleBoxFlat
 var _keycap_active_style: StyleBoxFlat
 var _feedback_info_style: StyleBoxFlat
 var _feedback_warn_style: StyleBoxFlat
+var _keycap_build: PanelContainer
+var _build_key_label: Label
+var _drill_label: Label
+var _conveyor_label: Label
+var _build_panel: PanelContainer
+var _build_slots_label: Label
+var _build_hint_label: Label
+var _build_mode_active: bool = false
+var _build_selected_piece: int = -1
 
 
 func _ready() -> void:
@@ -92,6 +101,7 @@ func _ready() -> void:
 	recharge_label.visible = false
 
 	_apply_minimal_hud_styles()
+	_setup_automation_ui()
 
 	resume_button.pressed.connect(func() -> void: resume_requested.emit())
 	stats_button.pressed.connect(func() -> void: stats_requested.emit())
@@ -106,7 +116,8 @@ func _ready() -> void:
 	GameState.torches_changed.connect(_on_torches_changed)
 	GameState.headlamp_changed.connect(_on_headlamp_changed)
 	GameState.dynamite_changed.connect(_on_dynamite_changed)
-	GameState.drones_changed.connect(_on_drones_changed)
+	GameState.robots_changed.connect(_on_robots_changed)
+	GameState.automation_changed.connect(_on_automation_changed)
 	GameState.equipment_changed.connect(_refresh_equipment)
 	GameSettings.settings_changed.connect(_sync_settings)
 
@@ -121,7 +132,15 @@ func _ready() -> void:
 	_on_torches_changed(GameState.torches, GameState.get_max_torches())
 	_on_headlamp_changed(GameState.is_headlamp_unlocked(), GameState.headlamp_enabled, GameState.lighting_level)
 	_on_dynamite_changed(GameState.dynamite_count)
-	_on_drones_changed(GameState.drone_count, GameState.drone_reserve_value)
+	_on_robots_changed(GameState.robot_count, GameState.MAX_ROBOTS, GameState.robot_total_earnings)
+	_on_automation_changed(
+		GameState.drills_placed,
+		GameState.drill_inventory,
+		GameState.MAX_DRILLS,
+		GameState.conveyors_placed,
+		GameState.conveyor_inventory,
+		GameState.automation_total_earnings
+	)
 	_refresh_equipment()
 
 
@@ -407,11 +426,151 @@ func _on_dynamite_changed(count: int) -> void:
 	dynamite_label.add_theme_color_override("font_color", col)
 
 
-func _on_drones_changed(count: int, reserve_value: int) -> void:
-	drone_label.text = "Drones : %d / %d" % [count, GameState.MAX_DRONES]
-	drone_reserve_label.text = "Réserve : $%d" % reserve_value
-	var col: Color = UIPalette.SUCCESS_SOFT if reserve_value > 0 else Color(0.80, 0.84, 0.88, 0.90)
-	drone_reserve_label.add_theme_color_override("font_color", col)
+func _on_robots_changed(active_count: int, max_count: int, total_earnings: int) -> void:
+	drone_label.text = "Robots IA : %d / %d" % [active_count, max_count]
+	var label_col: Color = GOLD_AMBER if active_count >= max_count else Color(0.92, 0.96, 1.0, 1.0)
+	drone_label.add_theme_color_override("font_color", label_col)
+	drone_reserve_label.text = "Ventes Robots : $%d" % total_earnings
+	var earn_col: Color = UIPalette.SUCCESS_SOFT if total_earnings > 0 else Color(0.80, 0.84, 0.88, 0.90)
+	drone_reserve_label.add_theme_color_override("font_color", earn_col)
+
+
+func set_build_mode_status(active: bool, selected_piece: int) -> void:
+	_build_mode_active = active
+	_build_selected_piece = selected_piece
+	if is_instance_valid(_build_panel):
+		_build_panel.visible = active
+	if is_instance_valid(_keycap_build):
+		_keycap_build.add_theme_stylebox_override("panel", _keycap_active_style if active else _keycap_style)
+	if is_instance_valid(_build_key_label):
+		_build_key_label.add_theme_color_override("font_color", GOLD_AMBER if active else Color(0.88, 0.90, 0.94, 0.95))
+	_refresh_build_bar()
+
+
+func _setup_automation_ui() -> void:
+	# Ajout des compteurs Foreuses (max 3) et Tapis dans le HUD minimaliste bas-droite
+	var br_vbox: VBoxContainer = $Root/BottomRightHUD
+	_drill_label = Label.new()
+	_drill_label.name = "DrillLabel"
+	_drill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_drill_label.add_theme_font_size_override("font_size", 13)
+	_style_floating_label(_drill_label, GOLD_AMBER, 2)
+	br_vbox.add_child(_drill_label)
+
+	_conveyor_label = Label.new()
+	_conveyor_label.name = "ConveyorLabel"
+	_conveyor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_conveyor_label.add_theme_font_size_override("font_size", 12)
+	_style_floating_label(_conveyor_label, UIPalette.COBALT_GLOW, 2)
+	br_vbox.add_child(_conveyor_label)
+
+	# Ajout des badges Keycaps [B] Construire et [V] Vue dans la barre KeycapsRow existante
+	var keycaps_row: HBoxContainer = $Root/KeycapsRow
+	var build_pair: Dictionary = _create_keycap_group(keycaps_row, "B", "Construire")
+	_keycap_build = build_pair["badge"] as PanelContainer
+	_build_key_label = build_pair["label"] as Label
+	_create_keycap_group(keycaps_row, "V", "Vue 3P")
+
+	# Barre compacte de Construction harmonisée à la charte industrielle (affichée uniquement en mode [B])
+	var root_ctrl: Control = $Root
+	_build_panel = PanelContainer.new()
+	_build_panel.name = "BuildBarPanel"
+	_build_panel.visible = false
+	_build_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_build_panel.offset_left = -400.0
+	_build_panel.offset_right = 400.0
+	_build_panel.offset_top = -148.0
+	_build_panel.offset_bottom = -94.0
+	_build_panel.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_pill_box(Color(0.09, 0.11, 0.14, 0.92), UIPalette.COBALT_ELECTRIC, 16, 8)
+	)
+	root_ctrl.add_child(_build_panel)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 3)
+	_build_panel.add_child(vbox)
+
+	_build_slots_label = Label.new()
+	_build_slots_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_build_slots_label.add_theme_font_size_override("font_size", 13)
+	_style_floating_label(_build_slots_label, UIPalette.COBALT_GLOW, 2)
+	vbox.add_child(_build_slots_label)
+
+	_build_hint_label = Label.new()
+	_build_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_build_hint_label.add_theme_font_size_override("font_size", 11)
+	_style_floating_label(_build_hint_label, Color(0.86, 0.90, 0.94, 0.95), 2)
+	_build_hint_label.text = "[Clic G] Poser (Snap auto)  •  [T / Molette] Tourner 90°  •  [X / Clic D] Démonter  •  [B] Quitter"
+	vbox.add_child(_build_hint_label)
+
+
+func _create_keycap_group(parent: HBoxContainer, key_text: String, caption: String) -> Dictionary:
+	var group: HBoxContainer = HBoxContainer.new()
+	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	group.add_theme_constant_override("separation", 6)
+	parent.add_child(group)
+
+	var badge: PanelContainer = PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_stylebox_override("panel", _keycap_style)
+	group.add_child(badge)
+
+	var k_lbl: Label = Label.new()
+	k_lbl.text = key_text
+	k_lbl.add_theme_font_size_override("font_size", 12)
+	k_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.92, 1.0))
+	badge.add_child(k_lbl)
+
+	var cap_lbl: Label = Label.new()
+	cap_lbl.text = caption
+	cap_lbl.add_theme_font_size_override("font_size", 12)
+	_style_floating_label(cap_lbl, Color(0.88, 0.90, 0.94, 0.95), 2)
+	group.add_child(cap_lbl)
+
+	return {
+		"badge": badge,
+		"label": cap_lbl,
+	}
+
+
+func _on_automation_changed(
+	drills_placed: int,
+	drills_stock: int,
+	max_drills: int,
+	conveyors_placed: int,
+	conveyors_stock: int,
+	total_earnings: int
+) -> void:
+	if is_instance_valid(_drill_label):
+		_drill_label.text = "Foreuses : %d / %d (Stock %d)" % [drills_placed, max_drills, drills_stock]
+		var col: Color = UIPalette.URGENT_SOFT if drills_placed >= max_drills else GOLD_AMBER
+		_drill_label.add_theme_color_override("font_color", col)
+	if is_instance_valid(_conveyor_label):
+		_conveyor_label.text = "Tapis : %d posés (Stock %d) • $%d" % [conveyors_placed, conveyors_stock, total_earnings]
+	_refresh_build_bar()
+
+
+func _refresh_build_bar() -> void:
+	if not _build_mode_active or not is_instance_valid(_build_slots_label):
+		return
+	var names: Array[String] = [
+		"1:Foreuse(%d)" % GameState.drill_inventory,
+		"2:Droit(%d)" % GameState.conveyor_inventory,
+		"3:Virage D",
+		"4:Virage G",
+		"5:Pente +",
+		"6:Pente -",
+	]
+	var parts: PackedStringArray = PackedStringArray()
+	for i: int in range(names.size()):
+		if i == _build_selected_piece:
+			parts.append(">> [%s] <<" % names[i])
+		else:
+			parts.append("[%s]" % names[i])
+	_build_slots_label.text = "  ".join(parts)
 
 
 func _refresh_equipment() -> void:

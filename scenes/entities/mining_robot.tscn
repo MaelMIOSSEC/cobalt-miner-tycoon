@@ -1,0 +1,25 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/mining_robot.gd" id="1_robot"]
+
+[node name="MiningRobot" type="Node3D"]
+script = ExtResource("1_robot")
+
+[node name="BodyPivot" type="Node3D" parent="."]
+
+[node name="StatusLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+billboard = 1
+no_depth_test = false
+modulate = Color(0.72, 0.94, 1, 1)
+text = "Robot #1 • Recherche
+0 / 50"
+font_size = 28
+outline_size = 7
+
+[node name="HaloLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+light_color = Color(0.28, 0.78, 1, 1)
+light_energy = 1.4
+omni_range = 6.0
+omni_attenuation = 1.2

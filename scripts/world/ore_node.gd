@@ -15,6 +15,8 @@ var ore_type: int = OreData.OreType.IRON
 var chunk_coord: Vector3i = Vector3i.ZERO
 var is_revealed: bool = false
 var is_collected: bool = false
+var reserved_by_robot_id: int = -1
+var remaining_robot_items: int = RobotConfig.ORE_VEIN_ROBOT_YIELD
 
 var _reveal_progress: float = 0.0
 var _flying: bool = false
@@ -88,7 +90,7 @@ func reveal() -> void:
 		return
 	is_revealed = true
 	visible = true
-	collision_shape.disabled = false
+	collision_shape.set_deferred("disabled", false)
 	var spec: Dictionary = OreData.get_spec(ore_type)
 	glow_light.visible = bool(spec["has_light"])
 	visual_root.scale = Vector3.ONE * 0.1
@@ -105,9 +107,11 @@ func try_collect(collector: Node3D) -> String:
 		return "full"
 
 	is_collected = true
+	reserved_by_robot_id = -1
+	remaining_robot_items = 0
 	is_revealed = true
 	visible = true
-	collision_shape.disabled = true
+	collision_shape.set_deferred("disabled", true)
 	collision_layer = 0
 	ore_collected.emit(ore_type, added)
 
@@ -120,24 +124,52 @@ func try_collect(collector: Node3D) -> String:
 	return "collected"
 
 
-func try_collect_by_drone(drone: Node3D) -> String:
-	if is_collected:
-		return "already"
+func is_available_for_robot(robot_id: int) -> bool:
+	if is_collected or remaining_robot_items <= 0:
+		return false
+	return reserved_by_robot_id == -1 or reserved_by_robot_id == robot_id
 
-	var dest: String = GameState.add_ore_from_drone(ore_type, 1)
-	is_collected = true
-	is_revealed = true
-	visible = true
-	collision_shape.disabled = true
-	collision_layer = 0
 
-	_flying = true
-	_fly_timer = 0.0
-	_fly_start_pos = global_position
-	_fly_target = drone
-	_fly_target_offset = Vector3.ZERO
-	set_process(true)
-	return dest
+func try_reserve_for_robot(robot_id: int) -> bool:
+	if not is_available_for_robot(robot_id):
+		return false
+	reserved_by_robot_id = robot_id
+	return true
+
+
+func release_reservation(robot_id: int) -> void:
+	if reserved_by_robot_id == robot_id:
+		reserved_by_robot_id = -1
+
+
+func extract_item_for_robot(robot_id: int, robot_node: Node3D) -> int:
+	if not is_available_for_robot(robot_id):
+		return -1
+
+	if not is_revealed:
+		reveal()
+
+	remaining_robot_items -= 1
+	var ratio: float = clampf(float(remaining_robot_items) / float(maxi(1, RobotConfig.ORE_VEIN_ROBOT_YIELD)), 0.0, 1.0)
+
+	if remaining_robot_items <= 0:
+		is_collected = true
+		reserved_by_robot_id = -1
+		visible = true
+		collision_shape.set_deferred("disabled", true)
+		collision_layer = 0
+
+		_flying = true
+		_fly_timer = 0.0
+		_fly_start_pos = global_position
+		_fly_target = robot_node
+		_fly_target_offset = Vector3(0.0, 1.0, 0.0)
+		set_process(true)
+	else:
+		# Réduction visuelle progressive du filon au fur et à mesure de l'extraction
+		visual_root.scale = Vector3.ONE * _base_scale * lerpf(0.45, 1.0, ratio)
+
+	return ore_type
 
 
 func get_display_name() -> String:

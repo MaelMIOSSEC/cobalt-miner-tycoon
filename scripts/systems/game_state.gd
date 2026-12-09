@@ -10,25 +10,30 @@ signal fuel_changed(current: float, maximum: float)
 signal torches_changed(current: int, maximum: int)
 signal headlamp_changed(unlocked: bool, enabled: bool, level: int)
 signal dynamite_changed(count: int)
-signal drones_changed(count: int, reserve_value: int)
+signal robots_changed(active_count: int, max_count: int, total_earnings: int)
+signal robot_sale_credited(robot_id: int, items_sold: int, earned_value: int)
+signal automation_changed(drills_placed: int, drills_stock: int, max_drills: int, conveyors_placed: int, conveyors_stock: int, total_earnings: int)
+signal automation_sale_credited(ore_type: int, earned_value: int)
 signal equipment_changed
 signal stats_changed
 
+const AUTOMATION_CONFIG: Script = preload("res://scripts/data/automation_config.gd")
 const MAX_DIG_POWER_LEVEL: int = 10
 const MAX_BACKPACK_LEVEL: int = 9
 const MAX_JETPACK_LEVEL: int = 8
 const MAX_LIGHTING_LEVEL: int = 6
-const MAX_DRONES: int = 8
+const MAX_ROBOTS: int = RobotConfig.MAX_ROBOTS
+const MAX_DRILLS: int = 3
+const MAX_CONVEYORS: int = 80
 const DYNAMITE_PACK_SIZE: int = 3
 const DYNAMITE_PACK_COST: int = 45
 const MAX_DYNAMITE: int = 30
 
 const BACKPACK_CAPACITIES: Array[int] = [15, 25, 40, 60, 85, 120, 165, 220, 300]
 
-var money: int = 0
+var money: int = 100000
 var backpack_ores: Dictionary = {}
-var drone_reserve_value: int = 0
-var drone_reserve_ores_count: int = 0
+var robot_total_earnings: int = 0
 
 var tool_tier: int = 1 # 1=Pelle, 2=Pioche, 3=Marteau-piqueur, 4=Foreuse laser
 var dig_power_level: int = 1
@@ -36,7 +41,12 @@ var backpack_level: int = 1
 var jetpack_level: int = 1
 var lighting_level: int = 0 # 0=torches seules, 1+=lampe frontale débloquée & améliorée
 var dynamite_count: int = 0
-var drone_count: int = 0
+var robot_count: int = 0
+var drill_inventory: int = 0
+var drills_placed: int = 0
+var conveyor_inventory: int = 0
+var conveyors_placed: int = 0
+var automation_total_earnings: int = 0
 
 var fuel: float = 100.0
 var torches: int = 12
@@ -191,19 +201,12 @@ func add_ore(ore_type: int, count: int = 1) -> int:
 
 func sell_all_backpack() -> int:
 	var bag_val: int = get_backpack_total_value()
-	var reserve_val: int = drone_reserve_value
-	var total_val: int = bag_val + reserve_val
-	if total_val <= 0:
+	if bag_val <= 0:
 		return 0
-	if bag_val > 0:
-		_reset_backpack_dict()
-		_emit_backpack_changed()
-	if reserve_val > 0:
-		drone_reserve_value = 0
-		drone_reserve_ores_count = 0
-		drones_changed.emit(drone_count, drone_reserve_value)
-	add_money(total_val)
-	return total_val
+	_reset_backpack_dict()
+	_emit_backpack_changed()
+	add_money(bag_val)
+	return bag_val
 
 
 # --- Dynamite (consommable) ---
@@ -231,47 +234,189 @@ func consume_dynamite() -> bool:
 	return true
 
 
-# --- Drones mineurs autonomes ---
-func is_drones_maxed() -> bool:
-	return drone_count >= MAX_DRONES
+# --- Robots mineurs autonomes (limite stricte : RobotConfig.MAX_ROBOTS = 4) ---
+func is_robots_maxed() -> bool:
+	return robot_count >= MAX_ROBOTS
 
 
-func get_next_drone_cost() -> int:
-	return int(round(220.0 * pow(1.75, float(drone_count))))
+func can_deploy_robot() -> bool:
+	return robot_count < MAX_ROBOTS and money >= get_next_robot_cost()
 
 
-func buy_mining_drone() -> bool:
-	if is_drones_maxed():
-		return false
-	if not spend_money(get_next_drone_cost()):
-		return false
-	drone_count += 1
+func get_next_robot_cost() -> int:
+	return RobotConfig.get_next_robot_cost(robot_count)
+
+
+func deploy_mining_robot() -> Dictionary:
+	if robot_count >= MAX_ROBOTS:
+		return {
+			"ok": false,
+			"reason": "limit_reached",
+			"message": "Limite atteinte : %d / %d robots mineurs actifs maximum !" % [robot_count, MAX_ROBOTS],
+		}
+	var cost: int = get_next_robot_cost()
+	if not spend_money(cost):
+		return {
+			"ok": false,
+			"reason": "insufficient_funds",
+			"message": "Fonds insuffisants ($%d requis pour déployer un robot)." % cost,
+		}
+	robot_count += 1
 	total_upgrades_bought += 1
-	drones_changed.emit(drone_count, drone_reserve_value)
+	robots_changed.emit(robot_count, MAX_ROBOTS, robot_total_earnings)
 	equipment_changed.emit()
 	stats_changed.emit()
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "Robot mineur #%d déployé (%d / %d) !" % [robot_count, robot_count, MAX_ROBOTS],
+	}
+
+
+func credit_robot_sale(robot_id: int, items_sold: int, earned_value: int) -> void:
+	if items_sold <= 0 or earned_value <= 0:
+		return
+	robot_total_earnings += earned_value
+	add_money(earned_value)
+	robots_changed.emit(robot_count, MAX_ROBOTS, robot_total_earnings)
+	robot_sale_credited.emit(robot_id, items_sold, earned_value)
+
+
+# --- Foreuses verticales (limite stricte : 3 max) & Tapis roulants modulaires ---
+func get_total_drills_owned() -> int:
+	return drills_placed + drill_inventory
+
+
+func is_drills_maxed() -> bool:
+	return get_total_drills_owned() >= MAX_DRILLS
+
+
+func get_next_drill_cost() -> int:
+	return int(AUTOMATION_CONFIG.call("get_next_drill_cost", get_total_drills_owned()))
+
+
+func buy_vertical_drill() -> Dictionary:
+	if get_total_drills_owned() >= MAX_DRILLS:
+		return {
+			"ok": false,
+			"reason": "limit_reached",
+			"message": "Limite atteinte : %d / %d foreuses verticales maximum !" % [get_total_drills_owned(), MAX_DRILLS],
+		}
+	var cost: int = get_next_drill_cost()
+	if not spend_money(cost):
+		return {
+			"ok": false,
+			"reason": "insufficient_funds",
+			"message": "Fonds insuffisants ($%d requis pour une foreuse verticale)." % cost,
+		}
+	drill_inventory += 1
+	total_upgrades_bought += 1
+	_emit_automation_changed()
+	stats_changed.emit()
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "Foreuse verticale achetée (Stock : %d | Total : %d / %d) — Appuyez sur [B] pour poser !" % [
+			drill_inventory,
+			get_total_drills_owned(),
+			MAX_DRILLS,
+		],
+	}
+
+
+func can_place_drill() -> bool:
+	return drill_inventory > 0 and drills_placed < MAX_DRILLS
+
+
+func consume_drill_for_placement() -> bool:
+	if not can_place_drill():
+		return false
+	drill_inventory -= 1
+	drills_placed += 1
+	_emit_automation_changed()
 	return true
 
 
-func add_ore_from_drone(ore_type: int, count: int = 1) -> String:
-	# Envoie d'abord dans le sac s'il y a de la place, sinon dans la réserve drones du comptoir
-	var added_to_bag: int = add_ore(ore_type, count)
-	var remaining: int = count - added_to_bag
-	if remaining > 0:
-		total_ores_mined[ore_type] = get_ore_mined_count(ore_type) + remaining
-		drone_reserve_value += OreData.get_value(ore_type) * remaining
-		drone_reserve_ores_count += remaining
-		drones_changed.emit(drone_count, drone_reserve_value)
-		stats_changed.emit()
-		return "reserve" if added_to_bag == 0 else "mixed"
-	return "bag"
-
-
-func add_drone_reserve_cash(amount: int) -> void:
-	if amount <= 0:
+func reclaim_placed_drill() -> void:
+	if drills_placed <= 0:
 		return
-	drone_reserve_value += amount
-	drones_changed.emit(drone_count, drone_reserve_value)
+	drills_placed -= 1
+	drill_inventory += 1
+	_emit_automation_changed()
+
+
+func get_total_conveyors_owned() -> int:
+	return conveyors_placed + conveyor_inventory
+
+
+func is_conveyors_maxed() -> bool:
+	return get_total_conveyors_owned() >= MAX_CONVEYORS
+
+
+func buy_conveyor_pack() -> Dictionary:
+	var pack_size: int = int(AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_SIZE"))
+	var pack_cost: int = int(AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_COST"))
+	if get_total_conveyors_owned() >= MAX_CONVEYORS:
+		return {
+			"ok": false,
+			"reason": "limit_reached",
+			"message": "Limite de tapis atteinte (%d / %d max)." % [get_total_conveyors_owned(), MAX_CONVEYORS],
+		}
+	if not spend_money(pack_cost):
+		return {
+			"ok": false,
+			"reason": "insufficient_funds",
+			"message": "Fonds insuffisants ($%d requis pour %d tapis roulants)." % [pack_cost, pack_size],
+		}
+	var add_count: int = mini(pack_size, MAX_CONVEYORS - get_total_conveyors_owned())
+	conveyor_inventory += add_count
+	_emit_automation_changed()
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "+%d Tapis roulants achetés (Stock : %d) — Appuyez sur [B] pour poser !" % [add_count, conveyor_inventory],
+	}
+
+
+func can_place_conveyor() -> bool:
+	return conveyor_inventory > 0 and conveyors_placed < MAX_CONVEYORS
+
+
+func consume_conveyor_for_placement() -> bool:
+	if not can_place_conveyor():
+		return false
+	conveyor_inventory -= 1
+	conveyors_placed += 1
+	_emit_automation_changed()
+	return true
+
+
+func reclaim_placed_conveyor() -> void:
+	if conveyors_placed <= 0:
+		return
+	conveyors_placed -= 1
+	conveyor_inventory += 1
+	_emit_automation_changed()
+
+
+func credit_automation_sale(ore_type: int, earned_value: int) -> void:
+	if earned_value <= 0:
+		return
+	automation_total_earnings += earned_value
+	add_money(earned_value)
+	_emit_automation_changed()
+	automation_sale_credited.emit(ore_type, earned_value)
+
+
+func _emit_automation_changed() -> void:
+	automation_changed.emit(
+		drills_placed,
+		drill_inventory,
+		MAX_DRILLS,
+		conveyors_placed,
+		conveyor_inventory,
+		automation_total_earnings
+	)
 
 
 func _emit_backpack_changed() -> void:
@@ -538,8 +683,8 @@ func reset_for_new_game() -> void:
 	money = 0
 	_reset_backpack_dict()
 	_reset_stats_ores_dict()
-	drone_reserve_value = 0
-	drone_reserve_ores_count = 0
+	robot_total_earnings = 0
+	automation_total_earnings = 0
 
 	tool_tier = 1
 	dig_power_level = 1
@@ -547,7 +692,11 @@ func reset_for_new_game() -> void:
 	jetpack_level = 1
 	lighting_level = 0
 	dynamite_count = 0
-	drone_count = 0
+	robot_count = 0
+	drill_inventory = 0
+	drills_placed = 0
+	conveyor_inventory = 0
+	conveyors_placed = 0
 
 	fuel = get_max_fuel()
 	torches = get_max_torches()
@@ -570,6 +719,7 @@ func reset_for_new_game() -> void:
 	torches_changed.emit(torches, get_max_torches())
 	headlamp_changed.emit(is_headlamp_unlocked(), headlamp_enabled, lighting_level)
 	dynamite_changed.emit(dynamite_count)
-	drones_changed.emit(drone_count, drone_reserve_value)
+	robots_changed.emit(robot_count, MAX_ROBOTS, robot_total_earnings)
+	_emit_automation_changed()
 	equipment_changed.emit()
 	stats_changed.emit()

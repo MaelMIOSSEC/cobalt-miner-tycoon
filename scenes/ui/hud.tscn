@@ -395,8 +395,8 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -240.0
-offset_top = -66.0
+offset_left = -295.0
+offset_top = -114.0
 offset_right = -24.0
 offset_bottom = -20.0
 grow_horizontal = 0
@@ -422,13 +422,13 @@ primary_color = Color(0.24, 0.78, 1, 1)
 [node name="DroneLabel" type="Label" parent="Root/BottomRightHUD/DroneRow"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "Drones : 0 / 8"
+text = "Robots IA : 0 / 4"
 horizontal_alignment = 2
 
 [node name="DroneReserveLabel" type="Label" parent="Root/BottomRightHUD"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "Réserve : $0"
+text = "Ventes Robots : $0"
 horizontal_alignment = 2
 
 [node name="FeedbackPanel" type="PanelContainer" parent="Root"]

@@ -6,7 +6,7 @@ extends CanvasLayer
 ## - Colonne droite : atelier d'améliorations à coûts exponentiels avec codes couleur sémantiques.
 
 signal shop_closed
-signal transaction_feedback(message: String)
+signal transaction_feedback(message: String, is_warning: bool)
 
 @onready var backdrop: ColorRect = $Root/Backdrop
 @onready var main_panel: PanelContainer = $Root/CenterContainer/MainPanel
@@ -33,6 +33,8 @@ signal transaction_feedback(message: String)
 var _ore_rows: Dictionary = {} # OreType -> { "panel": PanelContainer, "count": Label, "subtotal": Label }
 var _upgrade_cards: Dictionary = {} # key -> { "title": Label, "desc": Label, "button": Button, "variant": String }
 var _bag_fill_style: StyleBoxFlat
+var _shop_status_label: Label
+var _shop_status_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -40,6 +42,7 @@ func _ready() -> void:
 	_apply_theme_styles()
 	_build_ore_rows()
 	_build_upgrade_cards()
+	_build_shop_status_banner()
 
 	close_button.pressed.connect(close_shop)
 	sell_all_button.pressed.connect(_on_sell_all_pressed)
@@ -47,14 +50,43 @@ func _ready() -> void:
 	GameState.money_changed.connect(func(_m: int) -> void: _refresh_if_open())
 	GameState.backpack_changed.connect(func(_u: int, _c: int, _v: int) -> void: _refresh_if_open())
 	GameState.dynamite_changed.connect(func(_d: int) -> void: _refresh_if_open())
-	GameState.drones_changed.connect(func(_c: int, _r: int) -> void: _refresh_if_open())
+	GameState.robots_changed.connect(func(_c: int, _m: int, _e: int) -> void: _refresh_if_open())
+	GameState.automation_changed.connect(func(_dp: int, _ds: int, _md: int, _cp: int, _cs: int, _e: int) -> void: _refresh_if_open())
 	GameState.equipment_changed.connect(_refresh_if_open)
 
 
 func open_shop() -> void:
 	visible = true
+	if is_instance_valid(_shop_status_label):
+		_shop_status_label.text = ""
+	_shop_status_timer = 0.0
 	refresh()
 	UIStyle.animate_modal_open(main_panel, backdrop)
+
+
+func _process(delta: float) -> void:
+	if _shop_status_timer > 0.0:
+		_shop_status_timer -= delta
+		if _shop_status_timer <= 0.0 and is_instance_valid(_shop_status_label):
+			_shop_status_label.text = ""
+
+
+func _build_shop_status_banner() -> void:
+	var main_vbox: VBoxContainer = $Root/CenterContainer/MainPanel/Margin/MainVBox
+	_shop_status_label = Label.new()
+	_shop_status_label.name = "ShopStatusLabel"
+	_shop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_status_label.add_theme_font_size_override("font_size", 14)
+	_shop_status_label.text = ""
+	main_vbox.add_child(_shop_status_label)
+
+
+func _emit_shop_feedback(message: String, is_warning: bool) -> void:
+	if is_instance_valid(_shop_status_label):
+		_shop_status_label.text = message
+		_shop_status_label.add_theme_color_override("font_color", UIPalette.URGENT_SOFT if is_warning else UIPalette.SUCCESS_SOFT)
+		_shop_status_timer = 3.2
+	transaction_feedback.emit(message, is_warning)
 
 
 func close_shop() -> void:
@@ -80,16 +112,13 @@ func _refresh_if_open() -> void:
 func refresh() -> void:
 	money_label.text = "Solde : $%d" % GameState.money
 
-	# Sac à dos & Vente (+ Réserve Drones)
+	# Sac à dos & Vente (+ résumé ventes automatiques des Robots IA)
 	var used: int = GameState.get_backpack_used_weight()
 	var cap: int = GameState.get_backpack_capacity()
 	var bag_val: int = GameState.get_backpack_total_value()
-	var reserve_val: int = GameState.drone_reserve_value
-	var total_val: int = bag_val + reserve_val
 	bag_weight_label.text = "Sac à dos : %d / %d poids" % [used, cap]
 	bag_bar.max_value = float(cap)
 	bag_bar.value = float(used)
-
 	var ratio: float = float(used) / maxf(1.0, float(cap))
 	if ratio >= 0.99:
 		_bag_fill_style.bg_color = UIPalette.URGENT
@@ -101,7 +130,14 @@ func refresh() -> void:
 		_bag_fill_style.bg_color = UIPalette.COPPER_BRIGHT
 		_bag_fill_style.border_color = UIPalette.AMBER_WARM
 
-	drone_reserve_label.text = "Réserve Drones : $%d (%d actifs)" % [reserve_val, GameState.drone_count]
+	drone_reserve_label.text = "Robots IA : %d / %d ($%d)  |  Foreuses : %d / %d ($%d)" % [
+		GameState.robot_count,
+		GameState.MAX_ROBOTS,
+		GameState.robot_total_earnings,
+		GameState.drills_placed,
+		GameState.MAX_DRILLS,
+		GameState.automation_total_earnings,
+	]
 
 	for ore_type: int in OreData.ALL_TYPES:
 		var count: int = GameState.get_ore_count(ore_type)
@@ -114,12 +150,12 @@ func refresh() -> void:
 		sub_lbl.text = "$%d" % sub
 		row_panel.modulate = Color(1.0, 1.0, 1.0, 1.0) if count > 0 else Color(0.75, 0.73, 0.70, 0.75)
 
-	if total_val > 0:
+	if bag_val > 0:
 		sell_all_button.disabled = false
-		sell_all_button.text = "TOUT VENDRE (+$%d)" % total_val
+		sell_all_button.text = "TOUT VENDRE (+$%d)" % bag_val
 	else:
 		sell_all_button.disabled = true
-		sell_all_button.text = "Rien à vendre"
+		sell_all_button.text = "Sac vide"
 
 	_refresh_upgrade_cards()
 
@@ -237,7 +273,9 @@ func _build_upgrade_cards() -> void:
 	_add_upgrade_card("jetpack", UIPalette.COBALT_ELECTRIC, "cobalt", _on_buy_jetpack)
 	_add_upgrade_card("lighting", UIPalette.AMBER_SOFT, "cobalt", _on_buy_lighting)
 	_add_upgrade_card("dynamite", UIPalette.URGENT, "danger", _on_buy_dynamite)
-	_add_upgrade_card("drone", UIPalette.COBALT_GLOW, "cobalt", _on_buy_drone)
+	_add_upgrade_card("robot", UIPalette.COBALT_GLOW, "cobalt", _on_deploy_robot)
+	_add_upgrade_card("vertical_drill", UIPalette.AMBER_WARM, "primary", _on_buy_vertical_drill)
+	_add_upgrade_card("conveyor_pack", UIPalette.COBALT_ELECTRIC, "cobalt", _on_buy_conveyor_pack)
 
 
 func _add_upgrade_card(key: String, accent: Color, btn_variant: String, callback: Callable) -> void:
@@ -358,16 +396,77 @@ func _refresh_upgrade_cards() -> void:
 	(c_dyn["desc"] as Label).text = "Explose après 2 s en creusant un large cratère sphérique et libère les minerais."
 	_set_card_button(c_dyn["button"] as Button, GameState.DYNAMITE_PACK_COST, dyn_maxed)
 
-	# 7. Drones mineurs autonomes
-	var c_drone: Dictionary = _upgrade_cards["drone"]
-	if GameState.is_drones_maxed():
-		(c_drone["title"] as Label).text = "Drones mineurs autonomes (%d / %d — MAX)" % [GameState.drone_count, GameState.MAX_DRONES]
-		(c_drone["desc"] as Label).text = "Flotte complète déployée autour de vous."
-		_set_card_button(c_drone["button"] as Button, 0, true)
+	# 7. Robots mineurs autonomes IA (plafond strict 4 / 4)
+	var c_robot: Dictionary = _upgrade_cards["robot"]
+	var robot_btn: Button = c_robot["button"] as Button
+	if GameState.is_robots_maxed():
+		(c_robot["title"] as Label).text = "Robots mineurs IA (%d / %d — LIMITE MAX)" % [
+			GameState.robot_count,
+			GameState.MAX_ROBOTS,
+		]
+		(c_robot["desc"] as Label).text = "Plafond de %d robots actifs atteint. Chaque robot stocke %d items puis se téléporte vendre automatiquement." % [
+			GameState.MAX_ROBOTS,
+			RobotConfig.STORAGE_CAPACITY,
+		]
+		robot_btn.text = "MAX (%d/%d)" % [GameState.robot_count, GameState.MAX_ROBOTS]
+		# Reste cliquable afin d'afficher un refus explicite si le joueur tente un 5e robot
+		robot_btn.disabled = false
 	else:
-		(c_drone["title"] as Label).text = "Drone mineur autonome (%d / %d)" % [GameState.drone_count, GameState.MAX_DRONES]
-		(c_drone["desc"] as Label).text = "Vole avec vous dans les galeries, mine parois et filons et alimente votre sac/réserve."
-		_set_card_button(c_drone["button"] as Button, GameState.get_next_drone_cost(), false)
+		var robot_cost: int = GameState.get_next_robot_cost()
+		(c_robot["title"] as Label).text = "Robot mineur IA (%d / %d)" % [
+			GameState.robot_count,
+			GameState.MAX_ROBOTS,
+		]
+		(c_robot["desc"] as Label).text = "Mine en autonomie (%d items max), se téléporte au comptoir et vend automatiquement ses minerais." % RobotConfig.STORAGE_CAPACITY
+		robot_btn.text = "Déployer ($%d)" % robot_cost
+		robot_btn.disabled = GameState.money < robot_cost
+
+	# 8. Foreuses verticales à poser (plafond strict 3 / 3)
+	var c_drill: Dictionary = _upgrade_cards["vertical_drill"]
+	var drill_btn: Button = c_drill["button"] as Button
+	var owned_drills: int = GameState.get_total_drills_owned()
+	if GameState.is_drills_maxed():
+		(c_drill["title"] as Label).text = "Foreuse verticale (%d / %d — LIMITE MAX)" % [
+			owned_drills,
+			GameState.MAX_DRILLS,
+		]
+		(c_drill["desc"] as Label).text = "Posées : %d | Stock : %d. Plafond strict de %d foreuses atteint. Appuyez sur [B] puis [1] pour poser." % [
+			GameState.drills_placed,
+			GameState.drill_inventory,
+			GameState.MAX_DRILLS,
+		]
+		drill_btn.text = "MAX (%d/%d)" % [owned_drills, GameState.MAX_DRILLS]
+		drill_btn.disabled = false
+	else:
+		var drill_cost: int = GameState.get_next_drill_cost()
+		(c_drill["title"] as Label).text = "Foreuse verticale à poser (%d / %d)" % [
+			owned_drills,
+			GameState.MAX_DRILLS,
+		]
+		(c_drill["desc"] as Label).text = "Extrait automatiquement des minerais en profondeur et les envoie sur vos tapis roulants. Posées : %d | Stock : %d." % [
+			GameState.drills_placed,
+			GameState.drill_inventory,
+		]
+		drill_btn.text = "Acheter ($%d)" % drill_cost
+		drill_btn.disabled = GameState.money < drill_cost
+
+	# 9. Pack de tapis roulants modulaires (pose manuelle avec snap)
+	var c_conv: Dictionary = _upgrade_cards["conveyor_pack"]
+	var conv_btn: Button = c_conv["button"] as Button
+	var pack_size: int = int(GameState.AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_SIZE"))
+	var pack_cost: int = int(GameState.AUTOMATION_CONFIG.call("get_val", "CONVEYOR_PACK_COST"))
+	(c_conv["title"] as Label).text = "Tapis roulants modulaires — Pack x%d (Stock : %d | Posés : %d)" % [
+		pack_size,
+		GameState.conveyor_inventory,
+		GameState.conveyors_placed,
+	]
+	(c_conv["desc"] as Label).text = "À poser à la main [B] : Droit [2], Virages 90° [3/4], Pentes [5/6]. Reliez vos foreuses à la trémie du comptoir."
+	if GameState.is_conveyors_maxed():
+		conv_btn.text = "MAX"
+		conv_btn.disabled = true
+	else:
+		conv_btn.text = "Acheter x%d ($%d)" % [pack_size, pack_cost]
+		conv_btn.disabled = GameState.money < pack_cost
 
 
 func _set_card_button(btn: Button, cost: int, is_maxed: bool) -> void:
@@ -382,31 +481,31 @@ func _set_card_button(btn: Button, cost: int, is_maxed: bool) -> void:
 func _on_sell_all_pressed() -> void:
 	var earned: int = GameState.sell_all_backpack()
 	if earned > 0:
-		transaction_feedback.emit("Vente effectuée : +$%d !" % earned)
+		_emit_shop_feedback("Vente effectuée : +$%d !" % earned, false)
 		refresh()
 
 
 func _on_buy_tool_tier() -> void:
 	if GameState.buy_next_tool_tier():
-		transaction_feedback.emit("Nouvel outil débloqué : %s !" % GameState.get_tool_name())
+		_emit_shop_feedback("Nouvel outil débloqué : %s !" % GameState.get_tool_name(), false)
 		refresh()
 
 
 func _on_buy_dig_power() -> void:
 	if GameState.buy_dig_power_upgrade():
-		transaction_feedback.emit("Minage amélioré (Niv. %d) !" % GameState.dig_power_level)
+		_emit_shop_feedback("Minage amélioré (Niv. %d) !" % GameState.dig_power_level, false)
 		refresh()
 
 
 func _on_buy_backpack() -> void:
 	if GameState.buy_backpack_upgrade():
-		transaction_feedback.emit("Sac à dos agrandi (%d poids) !" % GameState.get_backpack_capacity())
+		_emit_shop_feedback("Sac à dos agrandi (%d poids) !" % GameState.get_backpack_capacity(), false)
 		refresh()
 
 
 func _on_buy_jetpack() -> void:
 	if GameState.buy_jetpack_upgrade():
-		transaction_feedback.emit("Jetpack amélioré (Niv. %d) !" % GameState.jetpack_level)
+		_emit_shop_feedback("Jetpack amélioré (Niv. %d) !" % GameState.jetpack_level, false)
 		refresh()
 
 
@@ -414,22 +513,37 @@ func _on_buy_lighting() -> void:
 	var was_locked: bool = not GameState.is_headlamp_unlocked()
 	if GameState.buy_lighting_upgrade():
 		if was_locked:
-			transaction_feedback.emit("Lampe frontale débloquée ! Activez-la avec [L].")
+			_emit_shop_feedback("Lampe frontale débloquée ! Activez-la avec [L].", false)
 		else:
-			transaction_feedback.emit("Éclairage amélioré (Niv. %d) !" % GameState.lighting_level)
+			_emit_shop_feedback("Éclairage amélioré (Niv. %d) !" % GameState.lighting_level, false)
 		refresh()
 
 
 func _on_buy_dynamite() -> void:
 	if GameState.buy_dynamite_pack():
-		transaction_feedback.emit("+%d Dynamites achetées (Stock : %d) ! Lancez avec [G]." % [
+		_emit_shop_feedback("+%d Dynamites achetées (Stock : %d) ! Lancez avec [G]." % [
 			GameState.DYNAMITE_PACK_SIZE,
 			GameState.dynamite_count,
-		])
+		], false)
 		refresh()
 
 
-func _on_buy_drone() -> void:
-	if GameState.buy_mining_drone():
-		transaction_feedback.emit("Drone mineur #%d déployé !" % GameState.drone_count)
-		refresh()
+func _on_deploy_robot() -> void:
+	var result: Dictionary = GameState.deploy_mining_robot()
+	var ok: bool = bool(result["ok"])
+	_emit_shop_feedback(String(result["message"]), not ok)
+	refresh()
+
+
+func _on_buy_vertical_drill() -> void:
+	var result: Dictionary = GameState.buy_vertical_drill()
+	var ok: bool = bool(result["ok"])
+	_emit_shop_feedback(String(result["message"]), not ok)
+	refresh()
+
+
+func _on_buy_conveyor_pack() -> void:
+	var result: Dictionary = GameState.buy_conveyor_pack()
+	var ok: bool = bool(result["ok"])
+	_emit_shop_feedback(String(result["message"]), not ok)
+	refresh()
