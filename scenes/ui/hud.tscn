@@ -205,13 +205,13 @@ text = "Dynamite [G] : 0"
 layout_mode = 2
 modulate = Color(0.55, 0.88, 1, 1)
 theme_override_font_sizes/font_size = 14
-text = "Drones actifs : 0 / 8"
+text = "Robots IA : 0 / 4"
 
 [node name="DroneReserveLabel" type="Label" parent="Root/BottomRightPanel/VBox"]
 layout_mode = 2
 modulate = Color(0.76, 0.94, 0.72, 1)
 theme_override_font_sizes/font_size = 13
-text = "Réserve Drones : $0"
+text = "Ventes Robots : $0"
 
 [node name="FeedbackLabel" type="Label" parent="Root"]
 layout_mode = 1

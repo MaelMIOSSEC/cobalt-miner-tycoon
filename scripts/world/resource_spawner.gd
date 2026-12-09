@@ -217,8 +217,13 @@ func _check_chunk_ores(coord: Vector3i, world_center: Vector3, dig_radius: float
 	var ores: Array = _chunk_ores[coord]
 	var idx: int = ores.size() - 1
 	while idx >= 0:
-		var ore: OreNode = ores[idx] as OreNode
-		if not is_instance_valid(ore) or ore.is_collected:
+		var raw_ore: Variant = ores[idx]
+		if not is_instance_valid(raw_ore):
+			ores.remove_at(idx)
+			idx -= 1
+			continue
+		var ore: OreNode = raw_ore as OreNode
+		if ore == null or ore.is_collected:
 			ores.remove_at(idx)
 			idx -= 1
 			continue
@@ -229,7 +234,8 @@ func _check_chunk_ores(coord: Vector3i, world_center: Vector3, dig_radius: float
 				ore.reveal()
 
 			# Si le filon est complètement dégagé dans la sphère de creusage, collecte auto
-			if ore.is_revealed and dist_sq <= (dig_radius + 0.45) * (dig_radius + 0.45):
+			# (sauf s'il est réservé par un robot mineur en train de le dégager)
+			if ore.is_revealed and ore.reserved_by_robot_id == -1 and dist_sq <= (dig_radius + 0.45) * (dig_radius + 0.45):
 				if _terrain.get_density_at(ore.global_position) > 0.12:
 					var status: String = ore.try_collect(_player)
 					if status == "full":
@@ -244,8 +250,10 @@ func _check_chunk_chests(coord: Vector3i, world_center: Vector3, check_r_sq: flo
 		return
 	var chests: Array = _chunk_chests[coord]
 	for item: Variant in chests:
+		if not is_instance_valid(item):
+			continue
 		var chest: TreasureChest = item as TreasureChest
-		if not is_instance_valid(chest) or chest.is_revealed:
+		if chest == null or chest.is_revealed:
 			continue
 		if chest.global_position.distance_squared_to(world_center) <= check_r_sq:
 			if _is_position_exposed(chest.global_position + Vector3(0.0, 0.25, 0.0), 0.72):
@@ -278,8 +286,13 @@ func collect_ores_in_sphere(world_center: Vector3, radius: float, collector: Nod
 				var ores: Array = _chunk_ores[coord]
 				var idx: int = ores.size() - 1
 				while idx >= 0:
-					var ore: OreNode = ores[idx] as OreNode
-					if not is_instance_valid(ore) or ore.is_collected:
+					var raw_ore: Variant = ores[idx]
+					if not is_instance_valid(raw_ore):
+						ores.remove_at(idx)
+						idx -= 1
+						continue
+					var ore: OreNode = raw_ore as OreNode
+					if ore == null or ore.is_collected:
 						ores.remove_at(idx)
 						idx -= 1
 						continue
@@ -296,7 +309,46 @@ func collect_ores_in_sphere(world_center: Vector3, radius: float, collector: Nod
 
 
 func find_nearest_exposed_ore(from_pos: Vector3, max_range: float) -> OreNode:
-	# Utilisé par les drones mineurs autonomes (Jalon 4)
+	return _find_nearest_ore_internal(from_pos, max_range, -1, 99, {}, true)
+
+
+func find_nearest_available_ore(
+	from_pos: Vector3,
+	robot_id: int,
+	max_hardness: int,
+	excluded_ids: Dictionary
+) -> OreNode:
+	# 1. Priorité aux filons déjà exposés et non réservés
+	var exposed: OreNode = _find_nearest_ore_internal(
+		from_pos,
+		RobotConfig.SEARCH_RANGE_EXPOSED,
+		robot_id,
+		max_hardness,
+		excluded_ids,
+		true
+	)
+	if exposed != null:
+		return exposed
+
+	# 2. Repli : filons enfouis accessibles à la dureté autorisée (le robot creuse le passage)
+	return _find_nearest_ore_internal(
+		from_pos,
+		RobotConfig.SEARCH_RANGE_BURIED,
+		robot_id,
+		max_hardness,
+		excluded_ids,
+		false
+	)
+
+
+func _find_nearest_ore_internal(
+	from_pos: Vector3,
+	max_range: float,
+	robot_id: int,
+	max_hardness: int,
+	excluded_ids: Dictionary,
+	only_revealed: bool
+) -> OreNode:
 	var c_min: Vector3i = _world_to_chunk(from_pos - Vector3.ONE * max_range)
 	var c_max: Vector3i = _world_to_chunk(from_pos + Vector3.ONE * max_range)
 	var best: OreNode = null
@@ -308,10 +360,31 @@ func find_nearest_exposed_ore(from_pos: Vector3, max_range: float) -> OreNode:
 				var coord: Vector3i = Vector3i(cx, cy, cz)
 				if not _chunk_ores.has(coord):
 					continue
-				for item: Variant in _chunk_ores[coord]:
-					var ore: OreNode = item as OreNode
-					if not is_instance_valid(ore) or ore.is_collected or not ore.is_revealed:
+				var ores: Array = _chunk_ores[coord]
+				var idx: int = ores.size() - 1
+				while idx >= 0:
+					var raw_ore: Variant = ores[idx]
+					if not is_instance_valid(raw_ore):
+						ores.remove_at(idx)
+						idx -= 1
 						continue
+					var ore: OreNode = raw_ore as OreNode
+					if ore == null or ore.is_collected:
+						ores.remove_at(idx)
+						idx -= 1
+						continue
+					idx -= 1
+
+					if only_revealed and not ore.is_revealed:
+						continue
+					if robot_id >= 0 and not ore.is_available_for_robot(robot_id):
+						continue
+					if not excluded_ids.is_empty() and excluded_ids.has(ore.get_instance_id()):
+						continue
+					if not only_revealed and _terrain != null:
+						if _terrain.get_hardness_at(ore.global_position) > max_hardness:
+							continue
+
 					var d_sq: float = from_pos.distance_squared_to(ore.global_position)
 					if d_sq < best_d_sq:
 						best_d_sq = d_sq

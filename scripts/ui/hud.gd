@@ -57,7 +57,7 @@ func _ready() -> void:
 	GameState.torches_changed.connect(_on_torches_changed)
 	GameState.headlamp_changed.connect(_on_headlamp_changed)
 	GameState.dynamite_changed.connect(_on_dynamite_changed)
-	GameState.drones_changed.connect(_on_drones_changed)
+	GameState.robots_changed.connect(_on_robots_changed)
 	GameState.equipment_changed.connect(_refresh_equipment)
 
 	_on_money_changed(GameState.money)
@@ -70,7 +70,7 @@ func _ready() -> void:
 	_on_torches_changed(GameState.torches, GameState.get_max_torches())
 	_on_headlamp_changed(GameState.is_headlamp_unlocked(), GameState.headlamp_enabled, GameState.lighting_level)
 	_on_dynamite_changed(GameState.dynamite_count)
-	_on_drones_changed(GameState.drone_count, GameState.drone_reserve_value)
+	_on_robots_changed(GameState.robot_count, GameState.MAX_ROBOTS, GameState.robot_total_earnings)
 	_refresh_equipment()
 
 
@@ -202,9 +202,10 @@ func _on_dynamite_changed(count: int) -> void:
 	dynamite_label.modulate = Color(0.68, 0.70, 0.74) if count == 0 else Color(1.0, 0.62, 0.40)
 
 
-func _on_drones_changed(count: int, reserve_value: int) -> void:
-	drone_label.text = "Drones actifs : %d / %d" % [count, GameState.MAX_DRONES]
-	drone_reserve_label.text = "Réserve Drones : $%d" % reserve_value
+func _on_robots_changed(active_count: int, max_count: int, total_earnings: int) -> void:
+	drone_label.text = "Robots IA : %d / %d" % [active_count, max_count]
+	drone_label.modulate = Color(1.0, 0.85, 0.42) if active_count >= max_count else Color(0.55, 0.88, 1.0)
+	drone_reserve_label.text = "Ventes Robots : $%d" % total_earnings
 
 
 func _refresh_equipment() -> void:

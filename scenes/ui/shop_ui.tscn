@@ -116,7 +116,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 modulate = Color(0.45, 0.88, 1, 1)
 theme_override_font_sizes/font_size = 14
-text = "Réserve Drones : $0"
+text = "Robots IA : 0 / 4  |  Ventes auto : $0"
 
 [node name="SellAllButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
 custom_minimum_size = Vector2(0, 48)

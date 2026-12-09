@@ -10,24 +10,24 @@ signal fuel_changed(current: float, maximum: float)
 signal torches_changed(current: int, maximum: int)
 signal headlamp_changed(unlocked: bool, enabled: bool, level: int)
 signal dynamite_changed(count: int)
-signal drones_changed(count: int, reserve_value: int)
+signal robots_changed(active_count: int, max_count: int, total_earnings: int)
+signal robot_sale_credited(robot_id: int, items_sold: int, earned_value: int)
 signal equipment_changed
 
 const MAX_DIG_POWER_LEVEL: int = 10
 const MAX_BACKPACK_LEVEL: int = 9
 const MAX_JETPACK_LEVEL: int = 8
 const MAX_LIGHTING_LEVEL: int = 6
-const MAX_DRONES: int = 8
+const MAX_ROBOTS: int = RobotConfig.MAX_ROBOTS
 const DYNAMITE_PACK_SIZE: int = 3
 const DYNAMITE_PACK_COST: int = 45
 const MAX_DYNAMITE: int = 30
 
 const BACKPACK_CAPACITIES: Array[int] = [15, 25, 40, 60, 85, 120, 165, 220, 300]
 
-var money: int = 0
+var money: int = 100000
 var backpack_ores: Dictionary = {}
-var drone_reserve_value: int = 0
-var drone_reserve_ores_count: int = 0
+var robot_total_earnings: int = 0
 
 var tool_tier: int = 1 # 1=Pelle, 2=Pioche, 3=Marteau-piqueur, 4=Foreuse laser
 var dig_power_level: int = 1
@@ -35,7 +35,7 @@ var backpack_level: int = 1
 var jetpack_level: int = 1
 var lighting_level: int = 0 # 0=torches seules, 1+=lampe frontale débloquée & améliorée
 var dynamite_count: int = 0
-var drone_count: int = 0
+var robot_count: int = 0
 
 var fuel: float = 100.0
 var torches: int = 12
@@ -121,19 +121,12 @@ func add_ore(ore_type: int, count: int = 1) -> int:
 
 func sell_all_backpack() -> int:
 	var bag_val: int = get_backpack_total_value()
-	var reserve_val: int = drone_reserve_value
-	var total_val: int = bag_val + reserve_val
-	if total_val <= 0:
+	if bag_val <= 0:
 		return 0
-	if bag_val > 0:
-		_reset_backpack_dict()
-		_emit_backpack_changed()
-	if reserve_val > 0:
-		drone_reserve_value = 0
-		drone_reserve_ores_count = 0
-		drones_changed.emit(drone_count, drone_reserve_value)
-	add_money(total_val)
-	return total_val
+	_reset_backpack_dict()
+	_emit_backpack_changed()
+	add_money(bag_val)
+	return bag_val
 
 
 # --- Dynamite (consommable) ---
@@ -159,43 +152,50 @@ func consume_dynamite() -> bool:
 	return true
 
 
-# --- Drones mineurs autonomes ---
-func is_drones_maxed() -> bool:
-	return drone_count >= MAX_DRONES
+# --- Robots mineurs autonomes (limite stricte : RobotConfig.MAX_ROBOTS = 4) ---
+func is_robots_maxed() -> bool:
+	return robot_count >= MAX_ROBOTS
 
 
-func get_next_drone_cost() -> int:
-	return int(round(220.0 * pow(1.75, float(drone_count))))
+func can_deploy_robot() -> bool:
+	return robot_count < MAX_ROBOTS and money >= get_next_robot_cost()
 
 
-func buy_mining_drone() -> bool:
-	if is_drones_maxed():
-		return false
-	if not spend_money(get_next_drone_cost()):
-		return false
-	drone_count += 1
-	drones_changed.emit(drone_count, drone_reserve_value)
+func get_next_robot_cost() -> int:
+	return RobotConfig.get_next_robot_cost(robot_count)
+
+
+func deploy_mining_robot() -> Dictionary:
+	if robot_count >= MAX_ROBOTS:
+		return {
+			"ok": false,
+			"reason": "limit_reached",
+			"message": "Limite atteinte : %d / %d robots mineurs actifs maximum !" % [robot_count, MAX_ROBOTS],
+		}
+	var cost: int = get_next_robot_cost()
+	if not spend_money(cost):
+		return {
+			"ok": false,
+			"reason": "insufficient_funds",
+			"message": "Fonds insuffisants ($%d requis pour déployer un robot)." % cost,
+		}
+	robot_count += 1
+	robots_changed.emit(robot_count, MAX_ROBOTS, robot_total_earnings)
 	equipment_changed.emit()
-	return true
+	return {
+		"ok": true,
+		"reason": "",
+		"message": "Robot mineur #%d déployé (%d / %d) !" % [robot_count, robot_count, MAX_ROBOTS],
+	}
 
 
-func add_ore_from_drone(ore_type: int, count: int = 1) -> String:
-	# Envoie d'abord dans le sac s'il y a de la place, sinon dans la réserve drones du comptoir
-	var added_to_bag: int = add_ore(ore_type, count)
-	var remaining: int = count - added_to_bag
-	if remaining > 0:
-		drone_reserve_value += OreData.get_value(ore_type) * remaining
-		drone_reserve_ores_count += remaining
-		drones_changed.emit(drone_count, drone_reserve_value)
-		return "reserve" if added_to_bag == 0 else "mixed"
-	return "bag"
-
-
-func add_drone_reserve_cash(amount: int) -> void:
-	if amount <= 0:
+func credit_robot_sale(robot_id: int, items_sold: int, earned_value: int) -> void:
+	if items_sold <= 0 or earned_value <= 0:
 		return
-	drone_reserve_value += amount
-	drones_changed.emit(drone_count, drone_reserve_value)
+	robot_total_earnings += earned_value
+	add_money(earned_value)
+	robots_changed.emit(robot_count, MAX_ROBOTS, robot_total_earnings)
+	robot_sale_credited.emit(robot_id, items_sold, earned_value)
 
 
 func _emit_backpack_changed() -> void:
