@@ -7,6 +7,7 @@ extends CanvasLayer
 
 signal shop_closed
 signal transaction_feedback(message: String)
+signal sale_completed(earned: int)
 
 @onready var backdrop: ColorRect = $Root/Backdrop
 @onready var main_panel: PanelContainer = $Root/CenterContainer/MainPanel
@@ -382,7 +383,8 @@ func _set_card_button(btn: Button, cost: int, is_maxed: bool) -> void:
 func _on_sell_all_pressed() -> void:
 	var earned: int = GameState.sell_all_backpack()
 	if earned > 0:
-		transaction_feedback.emit("Vente effectuée : +$%d !" % earned)
+		sale_completed.emit(earned)
+		transaction_feedback.emit("Livraison expédiée par la trémie : +$%d !" % earned)
 		refresh()
 
 

@@ -105,7 +105,7 @@ func _populate_chunk(coord: Vector3i) -> void:
 			continue
 		if pos.y <= GameConfig.BEDROCK_Y + 1.2:
 			continue
-		if _terrain.generator.is_outpost_protected(pos):
+		if _terrain.generator.is_chute_protected(pos):
 			continue
 
 		var surface_y: float = _terrain.get_surface_height(pos.x, pos.z)
@@ -149,7 +149,7 @@ func _populate_chunk(coord: Vector3i) -> void:
 				continue
 			if cpos.y <= GameConfig.BEDROCK_Y + 2.0:
 				continue
-			if _terrain.generator.is_outpost_protected(cpos):
+			if _terrain.generator.is_chute_protected(cpos):
 				continue
 			var sy: float = _terrain.get_surface_height(cpos.x, cpos.z)
 			if cpos.y > sy - 4.2:
