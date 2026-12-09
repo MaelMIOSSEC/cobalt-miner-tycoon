@@ -15,7 +15,7 @@ const CONVEYOR_BELT_SCRIPT: Script = preload("res://scripts/systems/conveyor_bel
 
 var _player: PlayerController
 var _terrain_manager: TerrainManager
-var _outpost: Outpost
+var _outpost: Node3D
 var _automation_mgr: Node
 
 var _is_active: bool = false
@@ -38,7 +38,7 @@ var _target_yaw: float = 0.0
 var _aimed_piece: Node = null
 
 
-func setup(player_ref: PlayerController, terrain_mgr: TerrainManager, outpost_ref: Outpost, automation_ref: Node) -> void:
+func setup(player_ref: PlayerController, terrain_mgr: TerrainManager, outpost_ref: Node3D, automation_ref: Node) -> void:
 	_player = player_ref
 	_terrain_manager = terrain_mgr
 	_outpost = outpost_ref
@@ -273,15 +273,15 @@ func _validate_placement() -> void:
 			_is_valid_placement = false
 			_invalid_reason = "Aucune foreuse en stock — Achetez-en au comptoir [E]"
 			return
-		# Empêche la pose à l'intérieur de la cabane de l'avant-poste
+		# Empêche la pose à l'intérieur de la trémie blindée / mur Nord
 		if _outpost != null:
 			var dist_outpost: float = Vector2(
 				_target_pos.x - _outpost.global_position.x,
 				_target_pos.z - _outpost.global_position.z
 			).length()
-			if dist_outpost < 4.8:
+			if dist_outpost < 5.2:
 				_is_valid_placement = false
-				_invalid_reason = "Trop proche de la cabane du comptoir"
+				_invalid_reason = "Trop proche de la trémie des geôliers"
 				return
 		# Empêche le chevauchement entre deux foreuses
 		var drills: Array = _automation_mgr.call("get_drills") as Array

@@ -82,8 +82,8 @@ func _populate_rules() -> void:
 			"accent": UIPalette.COBALT_ELECTRIC,
 		},
 		{
-			"title": "3. Vendez & améliorez au comptoir",
-			"desc": "Remontez au comptoir [E] pour vendre votre sac, acheter outils, robots IA (4 max), foreuses verticales (3 max), tapis roulants [B] et recharger gratuitement jetpack & torches.",
+			"title": "3. Livrez & améliorez à la Trémie",
+			"desc": "Remontez au sas blindé des geôliers [E] pour expédier vos minerais, acheter outils, robots IA (4 max), foreuses verticales (3 max), tapis roulants [B] et recharger gratuitement jetpack & torches.",
 			"accent": UIPalette.SUCCESS,
 		},
 		{

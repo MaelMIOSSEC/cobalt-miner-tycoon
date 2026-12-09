@@ -258,10 +258,10 @@ func _process_moving_to_ore(delta: float) -> void:
 	# 1. Quitte d'abord le plateau protégé de l'avant-poste en surface avant de plonger sous terre
 	var move_goal: Vector3 = ore_pos + Vector3(0.0, -0.55, 0.0)
 	if _is_near_outpost_protected(global_position) and ore_pos.y < global_position.y - 0.5:
-		var out_xz: Vector2 = Vector2(ore_pos.x - GameConfig.OUTPOST_POSITION.x, ore_pos.z - GameConfig.OUTPOST_POSITION.z)
+		var out_xz: Vector2 = Vector2(ore_pos.x - GameConfig.CHUTE_FORECOURT_CENTER.x, ore_pos.z - GameConfig.CHUTE_FORECOURT_CENTER.z)
 		if out_xz.length_squared() < 0.01:
 			out_xz = Vector2(0.0, 1.0)
-		var exit_xz: Vector2 = Vector2(GameConfig.OUTPOST_POSITION.x, GameConfig.OUTPOST_POSITION.z) + out_xz.normalized() * (GameConfig.OUTPOST_PROTECTED_RADIUS + 2.2)
+		var exit_xz: Vector2 = Vector2(GameConfig.CHUTE_FORECOURT_CENTER.x, GameConfig.CHUTE_FORECOURT_CENTER.z) + out_xz.normalized() * (GameConfig.CHUTE_PROTECTED_RADIUS + 2.2)
 		var exit_y: float = _terrain.get_surface_height(exit_xz.x, exit_xz.y) + 0.55
 		move_goal = Vector3(exit_xz.x, exit_y, exit_xz.y)
 
@@ -526,11 +526,11 @@ func _steer_towards(desired_pos: Vector3, delta: float) -> void:
 
 
 func _is_near_outpost_protected(pos: Vector3) -> bool:
-	if pos.y < GameConfig.OUTPOST_PROTECTED_MIN_Y - 1.0:
+	if pos.y < GameConfig.CHUTE_PROTECTED_MIN_Y - 1.0:
 		return false
-	var dx: float = pos.x - GameConfig.OUTPOST_POSITION.x
-	var dz: float = pos.z - GameConfig.OUTPOST_POSITION.z
-	var safe_r: float = GameConfig.OUTPOST_PROTECTED_RADIUS + 1.4
+	var dx: float = pos.x - GameConfig.CHUTE_FORECOURT_CENTER.x
+	var dz: float = pos.z - GameConfig.CHUTE_FORECOURT_CENTER.z
+	var safe_r: float = GameConfig.CHUTE_PROTECTED_RADIUS + 1.4
 	return (dx * dx + dz * dz) <= safe_r * safe_r
 
 
@@ -550,7 +550,7 @@ func _compute_sdf_avoidance(pos: Vector3) -> Vector3:
 
 
 func _compute_shop_arrival_position() -> Vector3:
-	var base: Vector3 = _outpost.global_position if is_instance_valid(_outpost) else GameConfig.OUTPOST_POSITION
+	var base: Vector3 = _outpost.global_position if is_instance_valid(_outpost) else GameConfig.CHUTE_POSITION
 	var offset: Vector3 = RobotConfig.get_shop_arrival_offset(robot_id)
 	var wx: float = base.x + offset.x
 	var wz: float = base.z + offset.z
@@ -573,7 +573,7 @@ func _face_point(target_world: Vector3, delta: float) -> void:
 
 
 func _face_shop_counter() -> void:
-	var counter_pos: Vector3 = _outpost.global_position if is_instance_valid(_outpost) else GameConfig.OUTPOST_POSITION
+	var counter_pos: Vector3 = _outpost.global_position if is_instance_valid(_outpost) else GameConfig.CHUTE_POSITION
 	var flat: Vector3 = counter_pos - global_position
 	flat.y = 0.0
 	if flat.length_squared() > 0.01:

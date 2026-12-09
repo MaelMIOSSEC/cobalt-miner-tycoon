@@ -101,7 +101,8 @@ func _spawn_trees() -> void:
 	var placed_positions: Array[Vector2] = []
 	var attempts: int = 0
 	var max_attempts: int = GameConfig.FOREST_TREE_COUNT * 14
-	var limit: float = GameConfig.PLAYABLE_HALF_EXTENT - 2.0
+	var limit: float = GameConfig.ENCLOSURE_HALF_EXTENT - 4.2
+	var chute_xz: Vector2 = Vector2(GameConfig.CHUTE_FORECOURT_CENTER.x, GameConfig.CHUTE_FORECOURT_CENTER.z)
 
 	while placed_positions.size() < GameConfig.FOREST_TREE_COUNT and attempts < max_attempts:
 		attempts += 1
@@ -109,23 +110,24 @@ func _spawn_trees() -> void:
 		var z: float = rng.randf_range(-limit, limit)
 		var pos_xz: Vector2 = Vector2(x, z)
 
-		# Évite la zone de l'avant-poste
-		var outpost_xz: Vector2 = Vector2(GameConfig.OUTPOST_POSITION.x, GameConfig.OUTPOST_POSITION.z)
-		if pos_xz.distance_to(outpost_xz) < GameConfig.OUTPOST_FLAT_RADIUS + 1.8:
+		# Évite le parvis de la Trémie Murale des Geôliers
+		if pos_xz.distance_to(chute_xz) < GameConfig.CHUTE_FLAT_RADIUS + 2.8:
 			continue
 
-		# Évite la clairière centrale de départ (zone de minage accueillante)
+		# Évite la clairière centrale et la zone de départ
 		if pos_xz.distance_to(GameConfig.PLAYER_SPAWN_XZ) < GameConfig.FOREST_CLEAR_SPAWN_RADIUS:
 			continue
+		if pos_xz.length() < 11.0:
+			continue
 
-		# Évite le couloir entre spawn et comptoir
-		if absf(x) < 3.5 and z > GameConfig.OUTPOST_POSITION.z and z < GameConfig.PLAYER_SPAWN_XZ.y + 1.5:
+		# Évite le couloir de vue entre la caméra menu / spawn et la Trémie Murale
+		if absf(x) < 6.5 and z < GameConfig.PLAYER_SPAWN_XZ.y + 4.0 and z > GameConfig.CHUTE_POSITION.z:
 			continue
 
 		# Espacement minimal entre arbres
 		var too_close: bool = false
 		for existing: Vector2 in placed_positions:
-			if existing.distance_to(pos_xz) < 3.4:
+			if existing.distance_to(pos_xz) < 4.4:
 				too_close = true
 				break
 		if too_close:
@@ -149,16 +151,16 @@ func _spawn_trees() -> void:
 func _spawn_decorative_boulders() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = GameConfig.WORLD_SEED + 999
-	var limit: float = GameConfig.PLAYABLE_HALF_EXTENT - 2.5
+	var limit: float = GameConfig.ENCLOSURE_HALF_EXTENT - 4.0
+	var chute_xz: Vector2 = Vector2(GameConfig.CHUTE_FORECOURT_CENTER.x, GameConfig.CHUTE_FORECOURT_CENTER.z)
 
-	for i: int in range(14):
+	for i: int in range(26):
 		var x: float = rng.randf_range(-limit, limit)
 		var z: float = rng.randf_range(-limit, limit)
 		var pos_xz: Vector2 = Vector2(x, z)
-		var outpost_xz: Vector2 = Vector2(GameConfig.OUTPOST_POSITION.x, GameConfig.OUTPOST_POSITION.z)
-		if pos_xz.distance_to(outpost_xz) < GameConfig.OUTPOST_FLAT_RADIUS + 1.0:
+		if pos_xz.distance_to(chute_xz) < GameConfig.CHUTE_FLAT_RADIUS + 2.0:
 			continue
-		if pos_xz.distance_to(GameConfig.PLAYER_SPAWN_XZ) < 4.5:
+		if pos_xz.distance_to(GameConfig.PLAYER_SPAWN_XZ) < 5.5:
 			continue
 
 		var ground_y: float = _terrain.get_surface_height(x, z)

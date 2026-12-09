@@ -1,9 +1,9 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/terrain/terrain_manager.gd" id="2_terrain"]
 [ext_resource type="Script" path="res://scripts/world/surface_forest.gd" id="3_forest"]
-[ext_resource type="PackedScene" path="res://scenes/world/outpost.tscn" id="4_outpost"]
+[ext_resource type="PackedScene" path="res://scenes/world/jailer_chute.tscn" id="4_chute"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="5_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="6_hud"]
 [ext_resource type="Script" path="res://scripts/systems/lighting_manager.gd" id="7_lighting"]
@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_modal.tscn" id="12_settings"]
 [ext_resource type="PackedScene" path="res://scenes/ui/how_to_play_modal.tscn" id="13_htp"]
 [ext_resource type="Script" path="res://scripts/world/menu_miner_avatar.gd" id="14_miner_avatar"]
+[ext_resource type="Script" path="res://scripts/world/perimeter_enclosure.gd" id="15_enclosure"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_day"]
 sky_top_color = Color(0.32, 0.62, 0.94, 1)
@@ -75,6 +76,9 @@ script = ExtResource("7_lighting")
 [node name="TerrainManager" type="Node3D" parent="."]
 script = ExtResource("2_terrain")
 
+[node name="PerimeterEnclosure" type="Node3D" parent="."]
+script = ExtResource("15_enclosure")
+
 [node name="SurfaceForest" type="Node3D" parent="."]
 script = ExtResource("3_forest")
 
@@ -87,7 +91,7 @@ script = ExtResource("8_spawner")
 
 [node name="Drones" type="Node3D" parent="."]
 
-[node name="Outpost" parent="." instance=ExtResource("4_outpost")]
+[node name="JailerChute" parent="." instance=ExtResource("4_chute")]
 
 [node name="Player" parent="." instance=ExtResource("5_player")]
 
@@ -95,7 +99,7 @@ script = ExtResource("8_spawner")
 script = ExtResource("14_miner_avatar")
 
 [node name="MenuCamera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.99, 0.05, 0, -0.05, 0.99, 0.4, 2.2, 0.9)
+transform = Transform3D(1, 0, 0, 0, 0.99, 0.05, 0, -0.05, 0.99, 0.6, 4.0, -37.2)
 fov = 52.0
 
 [node name="HUD" parent="." instance=ExtResource("6_hud")]

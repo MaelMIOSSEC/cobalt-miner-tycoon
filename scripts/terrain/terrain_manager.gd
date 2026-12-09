@@ -23,7 +23,26 @@ func _ready() -> void:
 	generator = TerrainGenerator.new(GameConfig.WORLD_SEED)
 	_terrain_material = ShaderMaterial.new()
 	_terrain_material.shader = load("res://shaders/terrain_rock.gdshader") as Shader
+	_build_bedrock_safety_floor()
 	_generate_initial_surface()
+
+
+func _build_bedrock_safety_floor() -> void:
+	# Dalle de collision physique indestructible sous la couche bedrock :
+	# garantit qu'il est mathématiquement impossible de tomber dans le vide sous la carte.
+	var floor_body: StaticBody3D = StaticBody3D.new()
+	floor_body.name = "BedrockSafetyFloor"
+	floor_body.collision_layer = 1
+	floor_body.collision_mask = 0
+	floor_body.add_to_group("terrain")
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	var full_span: float = GameConfig.WORLD_HALF_EXTENT * 2.2
+	box.size = Vector3(full_span, 4.0, full_span)
+	col.shape = box
+	col.position = Vector3(0.0, GameConfig.BEDROCK_Y - 2.0, 0.0)
+	floor_body.add_child(col)
+	add_child(floor_body)
 
 
 func _physics_process(_delta: float) -> void:
@@ -40,13 +59,14 @@ func _physics_process(_delta: float) -> void:
 
 
 func _generate_initial_surface() -> void:
-	# Génère la bande de surface (cy = 0) et le premier sous-sol (cy = -1) au démarrage
+	# Génère uniquement la couche de surface (cy = 0) au démarrage :
+	# les chunks souterrains (cy <= -1) sont instanciés paresseusement au minage
+	# pour garantir un démarrage rapide et 60 FPS sur GPU intégré (144 chunks 108x108 m).
 	for cx: int in range(GameConfig.CHUNK_MIN_X, GameConfig.CHUNK_MAX_X + 1):
 		for cz: int in range(GameConfig.CHUNK_MIN_Z, GameConfig.CHUNK_MAX_Z + 1):
-			for cy: int in [-1, 0]:
-				var chunk: TerrainChunk = _ensure_chunk(Vector3i(cx, cy, cz))
-				if chunk != null and chunk.is_dirty:
-					chunk.rebuild_mesh()
+			var chunk: TerrainChunk = _ensure_chunk(Vector3i(cx, 0, cz))
+			if chunk != null and chunk.is_dirty:
+				chunk.rebuild_mesh()
 
 
 func _is_coord_in_bounds(coord: Vector3i) -> bool:

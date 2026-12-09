@@ -60,12 +60,12 @@ theme_override_constants/separation = 2
 [node name="Eyebrow" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "AVANT-POSTE D'EXTRACTION  •  SECTEUR COBALT-07"
+text = "SAS DE LIVRAISON DES GEÔLIERS  •  SECTEUR COBALT-07"
 
 [node name="TitleLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "COMPTOIR DE NÉGOCE & ATELIER"
+text = "TRÉMIE BLINDÉE — NÉGOCE & ÉQUIPEMENT"
 
 [node name="MoneyPill" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
 layout_mode = 2

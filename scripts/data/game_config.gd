@@ -13,29 +13,33 @@ const ISO_LEVEL: float = 0.0
 const DENSITY_MIN: float = -2.0
 const DENSITY_MAX: float = 2.0
 
-# Étendue du monde en coordonnées de chunks
-const CHUNK_MIN_X: int = -3 # -27 m
-const CHUNK_MAX_X: int = 2  # +27 m (6 chunks = 54 m)
-const CHUNK_MIN_Z: int = -3 # -27 m
-const CHUNK_MAX_Z: int = 2  # +27 m (6 chunks = 54 m)
+# Étendue du monde en coordonnées de chunks :
+# 12 x 12 chunks en X/Z = 108 m x 108 m (plaine intérieure clôturée de 102 m x 102 m)
+const CHUNK_MIN_X: int = -6 # -54 m
+const CHUNK_MAX_X: int = 5  # +54 m (12 chunks = 108 m)
+const CHUNK_MIN_Z: int = -6 # -54 m
+const CHUNK_MAX_Z: int = 5  # +54 m (12 chunks = 108 m)
 const CHUNK_MIN_Y: int = -9 # -81 m
 const CHUNK_MAX_Y: int = 0  # +9 m
 
-const PLAYABLE_HALF_EXTENT: float = 24.5 # Laisse une bordure solide en périphérie
-const BEDROCK_Y: float = -78.0
+const WORLD_HALF_EXTENT: float = 54.0      # Bordure exacte de la grille Marching Cubes
+const ENCLOSURE_HALF_EXTENT: float = 51.0  # Face intérieure des murs d'enceinte (102 m x 102 m)
+const PLAYABLE_HALF_EXTENT: float = 49.4   # Zone minable (laisse 1,6 m protégé sous les fondations des murs)
+const BEDROCK_Y: float = -78.0             # Couche de socle indestructible (empêche toute chute dans le vide)
 
-# --- Avant-poste & Surface ---
-const OUTPOST_POSITION: Vector3 = Vector3(0.0, 0.0, -10.5)
-const OUTPOST_FLAT_RADIUS: float = 7.5
-const OUTPOST_BLEND_RADIUS: float = 13.0
-const OUTPOST_PROTECTED_RADIUS: float = 5.6
-const OUTPOST_PROTECTED_MIN_Y: float = -2.5
+# --- Trémie Murale des Geôliers (intégrée au mur Nord) & Surface ---
+const CHUTE_POSITION: Vector3 = Vector3(0.0, 0.0, -51.0)
+const CHUTE_FORECOURT_CENTER: Vector3 = Vector3(0.0, 0.0, -45.5)
+const CHUTE_FLAT_RADIUS: float = 9.0
+const CHUTE_BLEND_RADIUS: float = 16.5
+const CHUTE_PROTECTED_RADIUS: float = 7.2
+const CHUTE_PROTECTED_MIN_Y: float = -3.0
 
-const PLAYER_SPAWN_XZ: Vector2 = Vector2(0.0, 1.5)
-const FOREST_TREE_COUNT: int = 46
-const FOREST_CLEAR_SPAWN_RADIUS: float = 6.5
+const PLAYER_SPAWN_XZ: Vector2 = Vector2(0.0, -38.0)
+const FOREST_TREE_COUNT: int = 86
+const FOREST_CLEAR_SPAWN_RADIUS: float = 9.0
 
-# --- Paramètres de base du joueur (Jalon 1, évoluent ensuite via GameState) ---
+# --- Paramètres de base du joueur ---
 const PLAYER_WALK_SPEED: float = 6.2
 const PLAYER_JUMP_VELOCITY: float = 6.6
 const PLAYER_GRAVITY: float = 18.0

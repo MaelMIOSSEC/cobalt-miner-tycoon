@@ -1,9 +1,9 @@
 class_name MainWorld
 extends Node3D
 
-## Scène principale : orchestre le terrain Marching Cubes, la forêt,
-## les minerais/coffres souterrains, l'avant-poste, l'éclairage, le joueur,
-## l'écran d'accueil avec caméra orbitale, le HUD, la boutique et les modales.
+## Scène principale : orchestre la plaine Marching Cubes (108x108 m), les murs
+## d'enceinte monumentaux, la Trémie Murale des Geôliers, la forêt, les minerais,
+## l'éclairage, le joueur, l'écran d'accueil, le HUD, la boutique et les modales.
 
 const MINING_ROBOT_SCENE: PackedScene = preload("res://scenes/entities/mining_robot.tscn")
 const AUTOMATION_MANAGER_SCRIPT: Script = preload("res://scripts/systems/automation_manager.gd")
@@ -13,12 +13,13 @@ const BUILD_PLACEMENT_SCRIPT: Script = preload("res://scripts/systems/build_plac
 @onready var sun_light: DirectionalLight3D = $SunLight
 @onready var lighting_manager: LightingManager = $LightingManager
 @onready var terrain_manager: TerrainManager = $TerrainManager
+@onready var perimeter_enclosure: PerimeterEnclosure = $PerimeterEnclosure
 @onready var surface_forest: SurfaceForest = $SurfaceForest
 @onready var resource_spawner: ResourceSpawner = $ResourceSpawner
 @onready var torches_container: Node3D = $Torches
 @onready var entities_container: Node3D = $Entities
 @onready var drones_container: Node3D = $Drones
-@onready var outpost: Outpost = $Outpost
+@onready var jailer_chute: JailerChute = $JailerChute
 @onready var player: PlayerController = $Player
 @onready var menu_miner_avatar: MenuMinerAvatar = $MenuMinerAvatar
 @onready var menu_camera: Camera3D = $MenuCamera
@@ -41,24 +42,27 @@ var _modal_return_target: String = "" # "menu" ou "pause"
 func _ready() -> void:
 	_ensure_input_actions()
 
-	# Place l'avant-poste sur le plateau aplati
-	var outpost_y: float = terrain_manager.get_surface_height(
-		GameConfig.OUTPOST_POSITION.x,
-		GameConfig.OUTPOST_POSITION.z
+	# Construit les murs d'enceinte monumentaux alignés sur l'assise périphérique
+	var perimeter_y: float = terrain_manager.get_surface_height(
+		GameConfig.CHUTE_POSITION.x,
+		GameConfig.CHUTE_POSITION.z
 	)
-	outpost.position = Vector3(GameConfig.OUTPOST_POSITION.x, outpost_y, GameConfig.OUTPOST_POSITION.z)
+	perimeter_enclosure.build_enclosure(perimeter_y)
 
-	# Place l'avatar du mineur devant l'avant-poste (cadré dans les 2/3 droits du menu)
-	var miner_x: float = GameConfig.OUTPOST_POSITION.x + 1.15
-	var miner_z: float = GameConfig.OUTPOST_POSITION.z + 5.8
+	# Encastre la Trémie Murale des Geôliers au centre du mur d'enceinte Nord
+	jailer_chute.position = Vector3(GameConfig.CHUTE_POSITION.x, perimeter_y, GameConfig.CHUTE_POSITION.z)
+
+	# Place l'avatar du mineur sur le parvis devant la Trémie (cadré dans les 2/3 droits du menu)
+	var miner_x: float = GameConfig.CHUTE_POSITION.x + 1.55
+	var miner_z: float = GameConfig.CHUTE_POSITION.z + 6.8
 	var miner_y: float = terrain_manager.get_surface_height(miner_x, miner_z)
 	menu_miner_avatar.position = Vector3(miner_x, miner_y, miner_z)
-	menu_miner_avatar.rotation.y = deg_to_rad(-16.0)
+	menu_miner_avatar.rotation.y = deg_to_rad(-20.0)
 
-	# Génère la forêt procédurale sur le relief
+	# Génère la forêt procédurale sur le relief à l'intérieur de l'enclos
 	surface_forest.build_forest(terrain_manager)
 
-	# Place le joueur dans la clairière face au comptoir
+	# Place le joueur face à la Trémie Murale des Geôliers
 	player.position = _get_surface_spawn_pos()
 	player.rotation.y = 0.0
 	player.set_terrain_manager(terrain_manager)
@@ -73,13 +77,13 @@ func _ready() -> void:
 	_automation_manager = AUTOMATION_MANAGER_SCRIPT.new() as Node3D
 	_automation_manager.name = "AutomationManager"
 	add_child(_automation_manager)
-	_automation_manager.call("setup", terrain_manager, resource_spawner, outpost)
+	_automation_manager.call("setup", terrain_manager, resource_spawner, jailer_chute)
 	_automation_manager.connect("automation_feedback", _on_feedback)
 
 	_build_controller = BUILD_PLACEMENT_SCRIPT.new() as Node3D
 	_build_controller.name = "BuildPlacementController"
 	add_child(_build_controller)
-	_build_controller.call("setup", player, terrain_manager, outpost, _automation_manager)
+	_build_controller.call("setup", player, terrain_manager, jailer_chute, _automation_manager)
 	_build_controller.connect("build_feedback", _on_feedback)
 	_build_controller.connect("build_mode_changed", _on_build_mode_changed)
 	player.set_build_controller(_build_controller)
@@ -89,7 +93,7 @@ func _ready() -> void:
 	GameSettings.settings_changed.connect(_apply_graphics_to_world)
 	_apply_graphics_to_world()
 
-	# Connexion des signaux joueur / ressources / avant-poste / boutique
+	# Connexion des signaux joueur / ressources / trémie murale / boutique
 	player.dig_feedback.connect(_on_feedback)
 	player.cursor_mode_changed.connect(_on_cursor_mode_changed)
 	player.recall_progress_changed.connect(_on_recall_progress_changed)
@@ -101,13 +105,14 @@ func _ready() -> void:
 	GameState.robot_sale_credited.connect(_on_robot_sale_credited)
 	_sync_robots()
 
-	outpost.player_entered_zone.connect(_refresh_prompt)
-	outpost.player_exited_zone.connect(_refresh_prompt)
-	outpost.recharge_zone_entered.connect(_on_recharge_zone_entered)
-	outpost.shop_interaction_requested.connect(_open_outpost_shop)
+	jailer_chute.player_entered_zone.connect(_refresh_prompt)
+	jailer_chute.player_exited_zone.connect(_refresh_prompt)
+	jailer_chute.recharge_zone_entered.connect(_on_recharge_zone_entered)
+	jailer_chute.delivery_terminal_requested.connect(_open_delivery_terminal)
 
 	shop_ui.shop_closed.connect(_on_shop_closed)
 	shop_ui.transaction_feedback.connect(_on_shop_transaction)
+	shop_ui.sale_completed.connect(_on_sale_completed)
 
 	# Connexion HUD & Pause
 	hud.resume_requested.connect(_on_resume_requested)
@@ -129,7 +134,7 @@ func _ready() -> void:
 	settings_modal.closed.connect(_on_shared_modal_closed)
 	how_to_play_modal.closed.connect(_on_shared_modal_closed)
 
-	# Démarre proprement sur l'écran d'accueil avec caméra orbitale sur l'avant-poste
+	# Démarre proprement sur l'écran d'accueil face à la Trémie Murale et au mineur
 	_update_menu_camera(0.0)
 	_enter_main_menu()
 
@@ -148,29 +153,28 @@ func _process(delta: float) -> void:
 		GameState.record_play_time(delta)
 		GameState.record_depth(depth)
 
-	var is_recharging: bool = player.jetpack.update_recharge(delta, outpost.is_player_in_recharge_zone)
+	var is_recharging: bool = player.jetpack.update_recharge(delta, jailer_chute.is_player_in_recharge_zone)
 	hud.set_recharging(is_recharging)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _in_main_menu or player.is_ui_open:
 		return
-	if event.is_action_pressed("interact") and outpost.is_player_in_zone and player.is_mouse_captured():
-		outpost.interact()
+	if event.is_action_pressed("interact") and jailer_chute.is_player_in_zone and player.is_mouse_captured():
+		jailer_chute.interact()
 		get_viewport().set_input_as_handled()
 
 
 func _update_menu_camera(delta: float) -> void:
 	_menu_cam_time += delta
-	# Cadrage fixe cinématique (très léger balancement respiratoire) :
-	# place la cabane, les sapins, le halo bleu cobalt et le mineur tenant sa pelle
-	# proprement dans les deux tiers droits de l'écran, à droite du panneau ardoise.
-	var sway_x: float = sin(_menu_cam_time * 0.35) * 0.22
-	var sway_y: float = cos(_menu_cam_time * 0.48) * 0.07
-	var cam_pos: Vector3 = outpost.global_position + Vector3(0.4 + sway_x, 2.05 + sway_y, 11.4)
+	# Cadrage net dans les 2/3 droits : met en scène la Trémie Murale Blindée,
+	# le mur d'enceinte à bande de chantier, le mirador, le halo cobalt et le mineur.
+	var sway_x: float = sin(_menu_cam_time * 0.35) * 0.24
+	var sway_y: float = cos(_menu_cam_time * 0.48) * 0.08
+	var cam_pos: Vector3 = jailer_chute.global_position + Vector3(0.65 + sway_x, 2.35 + sway_y, 13.8)
 	var ground_y: float = terrain_manager.get_surface_height(cam_pos.x, cam_pos.z)
 	cam_pos.y = maxf(cam_pos.y, ground_y + 1.65)
-	var look_target: Vector3 = outpost.global_position + Vector3(-1.35, 1.55, 1.8)
+	var look_target: Vector3 = jailer_chute.global_position + Vector3(-1.85, 2.25, 1.4)
 	menu_camera.look_at_from_position(cam_pos, look_target, Vector3.UP)
 
 	# Projette le badge flottant "TON MINEUR" exactement sous les bottes du personnage
@@ -289,10 +293,12 @@ func _get_surface_spawn_pos() -> Vector3:
 
 
 func _perform_emergency_recall() -> void:
+	var recall_x: float = GameConfig.CHUTE_POSITION.x
+	var recall_z: float = GameConfig.CHUTE_POSITION.z + 7.2
 	var safe_pos: Vector3 = Vector3(
-		GameConfig.OUTPOST_POSITION.x,
-		terrain_manager.get_surface_height(GameConfig.OUTPOST_POSITION.x, GameConfig.OUTPOST_POSITION.z + 4.5) + 0.35,
-		GameConfig.OUTPOST_POSITION.z + 4.5
+		recall_x,
+		terrain_manager.get_surface_height(recall_x, recall_z) + 0.35,
+		recall_z
 	)
 	player.teleport_to_surface(safe_pos)
 	var lost_value: int = GameState.apply_emergency_recall_penalty()
@@ -301,12 +307,12 @@ func _perform_emergency_recall() -> void:
 	hud.set_pause_visible(false)
 	player.set_mouse_captured(true)
 	if lost_value > 0:
-		hud.show_feedback("Rappel d'urgence : retour en surface (sac vidé : -$%d)" % lost_value, true, 3.2)
+		hud.show_feedback("Rappel d'urgence : retour devant le sas (sac vidé : -$%d)" % lost_value, true, 3.2)
 	else:
-		hud.show_feedback("Rappel d'urgence : retour devant le comptoir !", false, 2.5)
+		hud.show_feedback("Rappel d'urgence : retour devant la trémie des geôliers !", false, 2.5)
 
 
-func _open_outpost_shop() -> void:
+func _open_delivery_terminal() -> void:
 	if _in_main_menu or player.is_ui_open:
 		return
 	if is_instance_valid(_build_controller):
@@ -326,6 +332,10 @@ func _on_shop_closed() -> void:
 
 func _on_shop_transaction(message: String, is_warning: bool) -> void:
 	hud.show_feedback(message, is_warning, 2.6)
+
+
+func _on_sale_completed(earned: int) -> void:
+	jailer_chute.trigger_delivery_fx(earned)
 
 
 func _on_resume_requested() -> void:
@@ -365,8 +375,8 @@ func _refresh_prompt() -> void:
 		return
 	if not _current_target_prompt.is_empty():
 		hud.set_interact_prompt(_current_target_prompt)
-	elif outpost.is_player_in_zone:
-		hud.set_interact_prompt("[E] Comptoir d'avant-poste (Vente & Boutique)")
+	elif jailer_chute.is_player_in_zone:
+		hud.set_interact_prompt("[E] Sas de livraison des Geôliers (Vente & Terminal)")
 	else:
 		hud.set_interact_prompt("")
 
@@ -390,20 +400,22 @@ func _sync_robots() -> void:
 		var robot: MiningRobot = MINING_ROBOT_SCENE.instantiate() as MiningRobot
 		drones_container.add_child(robot)
 		var slot_offset: Vector3 = RobotConfig.get_shop_arrival_offset(idx)
-		var spawn_x: float = outpost.global_position.x + slot_offset.x
-		var spawn_z: float = outpost.global_position.z + slot_offset.z
+		var spawn_x: float = jailer_chute.global_position.x + slot_offset.x
+		var spawn_z: float = jailer_chute.global_position.z + slot_offset.z
 		var spawn_y: float = terrain_manager.get_surface_height(spawn_x, spawn_z) + 0.04
 		robot.global_position = Vector3(spawn_x, spawn_y, spawn_z)
-		robot.setup(idx, terrain_manager, resource_spawner, outpost, entities_container)
+		robot.setup(idx, terrain_manager, resource_spawner, jailer_chute, entities_container)
 		TeleportVFX.spawn(entities_container, robot.global_position, true)
 		_active_robots.append(robot)
 
 
 func _on_robot_sale_credited(robot_id: int, items_sold: int, earned_value: int) -> void:
+	if is_instance_valid(jailer_chute):
+		jailer_chute.trigger_delivery_fx(earned_value)
 	if _in_main_menu:
 		return
 	hud.show_feedback(
-		"Robot #%d : %d minerais vendus au comptoir (+$%d) !" % [robot_id + 1, items_sold, earned_value],
+		"Robot #%d : %d minerais livrés à la trémie (+$%d) !" % [robot_id + 1, items_sold, earned_value],
 		false,
 		2.6
 	)

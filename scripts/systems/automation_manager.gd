@@ -13,7 +13,8 @@ const CONVEYOR_BELT_SCRIPT: Script = preload("res://scripts/systems/conveyor_bel
 
 var _terrain_manager: TerrainManager
 var _resource_spawner: ResourceSpawner
-var _outpost: Outpost
+var _outpost: Node3D
+var _delivery_fx_cooldown: float = 0.0
 
 var _drills: Array[Node3D] = []
 var _conveyors: Array[Node3D] = []
@@ -31,7 +32,7 @@ var _pending_sale_value: int = 0
 var _sale_banner_timer: float = 0.0
 
 
-func setup(terrain_mgr: TerrainManager, spawner: ResourceSpawner, outpost_ref: Outpost) -> void:
+func setup(terrain_mgr: TerrainManager, spawner: ResourceSpawner, outpost_ref: Node3D) -> void:
 	_terrain_manager = terrain_mgr
 	_resource_spawner = spawner
 	_outpost = outpost_ref
@@ -184,6 +185,9 @@ func _physics_process(delta: float) -> void:
 	# 3. Particules de vente à la trémie
 	_update_sparks(delta)
 
+	if _delivery_fx_cooldown > 0.0:
+		_delivery_fx_cooldown = maxf(0.0, _delivery_fx_cooldown - delta)
+
 	# 4. Affichage groupé des gains auto
 	if _pending_sale_count > 0:
 		_sale_banner_timer -= delta
@@ -244,12 +248,15 @@ func _update_belt_items(delta: float) -> void:
 			# Priorité 1 : vente automatique au magasin / trémie de réception
 			if _outpost != null and (
 				outlet_pos.distance_to(hopper_pos) <= sell_radius
-				or outlet_pos.distance_to(_outpost.global_position + Vector3(0.0, 0.8, 1.2)) <= 4.0
+				or outlet_pos.distance_to(_outpost.global_position + Vector3(0.0, 0.8, 2.0)) <= 4.0
 			):
 				var ore_type: int = int(item["ore_type"])
 				var val: int = OreData.get_value(ore_type)
 				GameState.credit_automation_sale(ore_type, val)
 				_spawn_sell_sparks(hopper_pos + Vector3(0.0, 0.35, 0.0), OreData.get_color(ore_type))
+				if _delivery_fx_cooldown <= 0.0 and _outpost.has_method("trigger_delivery_fx"):
+					_outpost.call("trigger_delivery_fx", val)
+					_delivery_fx_cooldown = 1.8
 				_pending_sale_count += 1
 				_pending_sale_value += val
 				if _sale_banner_timer <= 0.0:

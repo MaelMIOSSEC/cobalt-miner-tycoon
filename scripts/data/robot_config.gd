@@ -35,13 +35,13 @@ const TELEPORT_ARRIVE_DURATION: float = 0.45
 const SELL_DURATION: float = 0.85
 const IDLE_RETRY_INTERVAL: float = 2.2
 
-# --- Emplacements d'arrivée dédiés devant le comptoir (anti-superposition des 4 robots) ---
-# Coordonnées relatives à Outpost.global_position (plateau plat protégé devant le comptoir +Z)
+# --- Emplacements d'arrivée dédiés sur le parvis devant la Trémie (anti-superposition des 4 robots) ---
+# Coordonnées relatives à JailerChute.global_position (parvis bétonné protégé devant la trémie +Z)
 const SHOP_ARRIVAL_OFFSETS: Array[Vector3] = [
-	Vector3(-2.35, 0.0, 3.25),
-	Vector3(-0.95, 0.0, 3.75),
-	Vector3( 0.45, 0.0, 3.75),
-	Vector3(-1.65, 0.0, 4.90),
+	Vector3(-3.10, 0.0, 4.80),
+	Vector3(-1.85, 0.0, 5.85),
+	Vector3( 1.85, 0.0, 5.85),
+	Vector3( 3.10, 0.0, 4.80),
 ]
 
 
