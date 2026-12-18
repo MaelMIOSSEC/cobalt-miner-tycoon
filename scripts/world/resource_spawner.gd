@@ -111,8 +111,8 @@ func _populate_chunk(coord: Vector3i) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(hash(Vector4i(coord.x, coord.y, coord.z, world_seed + 515)))
 
-	# Nombre de filons croissant légèrement dans les grandes profondeurs riches en Cobalt
-	var ore_count: int = 8 if chunk_mid_y > -12.0 else (10 if chunk_mid_y > -35.0 else 13)
+	# Nombre total de filons par chunk (volontairement mesuré pour valoriser l'exploration)
+	var ore_count: int = 3 if chunk_mid_y > -12.0 else (4 if chunk_mid_y > -35.0 else 6)
 	var ores_in_chunk: Array[OreNode] = []
 	var placed_positions: Array[Vector3] = []
 	var limit: float = playable_half - 1.6
@@ -131,9 +131,9 @@ func _populate_chunk(coord: Vector3i) -> void:
 			placed_positions
 		)
 
-	# 2. Filons enfouis dans la roche solide (révélés au minage)
-	for i: int in range(ore_count * 2):
-		if ores_in_chunk.size() >= ore_count + 4:
+	# 2. Filons enfouis dans la roche solide (révélés uniquement au minage)
+	for i: int in range(ore_count * 3):
+		if ores_in_chunk.size() >= ore_count:
 			break
 		var pos: Vector3 = chunk_origin + Vector3(
 			rng.randf_range(0.9, chunk_size_m - 0.9),
@@ -150,12 +150,15 @@ func _populate_chunk(coord: Vector3i) -> void:
 		var surface_y: float = _terrain.get_surface_height(pos.x, pos.z)
 		if pos.y > surface_y - 1.7:
 			continue
-		if _terrain.get_density_at(pos) > -0.25:
+		if _terrain.get_density_at(pos) > -0.35:
+			continue
+		# Ne laisse pas un filon enfoui s'exposer directement sur la paroi d'une grotte
+		if _is_position_exposed(pos, 0.75):
 			continue
 
 		var too_close: bool = false
 		for p: Vector3 in placed_positions:
-			if p.distance_squared_to(pos) < 2.6:
+			if p.distance_squared_to(pos) < 7.5:
 				too_close = true
 				break
 		if too_close:
@@ -171,8 +174,6 @@ func _populate_chunk(coord: Vector3i) -> void:
 		node.global_position = pos
 		node.setup(ore_type, coord, rng.randi(), _ore_materials[ore_type] as StandardMaterial3D)
 		node.ore_collected.connect(_on_ore_collected)
-		if _is_position_exposed(pos, 0.55):
-			node.reveal()
 		ores_in_chunk.append(node)
 
 	if not ores_in_chunk.is_empty():
@@ -219,9 +220,17 @@ func _spawn_cave_wall_ores(
 	ores_in_chunk: Array[OreNode],
 	placed_positions: Array[Vector3]
 ) -> void:
-	var wall_target: int = 2 if chunk_mid_y > -16.0 else (3 if chunk_mid_y > -38.0 else 4)
+	var wall_target: int = 0
+	if chunk_mid_y > -16.0:
+		wall_target = 1 if rng.randf() < 0.45 else 0
+	elif chunk_mid_y > -38.0:
+		wall_target = 1 if rng.randf() < 0.70 else 0
+	else:
+		wall_target = 1 + (1 if rng.randf() < 0.50 else 0)
+	if wall_target <= 0:
+		return
 	var wall_spawned: int = 0
-	var max_attempts: int = wall_target * 14
+	var max_attempts: int = wall_target * 16
 
 	for attempt: int in range(max_attempts):
 		if wall_spawned >= wall_target:
@@ -254,7 +263,7 @@ func _spawn_cave_wall_ores(
 
 		var too_close: bool = false
 		for p: Vector3 in placed_positions:
-			if p.distance_squared_to(wall_pos) < 7.5:
+			if p.distance_squared_to(wall_pos) < 18.0:
 				too_close = true
 				break
 		if too_close:

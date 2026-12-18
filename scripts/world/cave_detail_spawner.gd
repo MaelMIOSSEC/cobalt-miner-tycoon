@@ -1,18 +1,22 @@
 class_name CaveDetailSpawner
 extends Node3D
 
-## Micro-décors procéduraux pour le sol plat et les rebords des grottes (MultiMeshInstance3D) :
-## - Petits cailloux anguleux et éboulis teintés selon la strate locale (calcaire, ardoise, basalte)
-## - Coussinets de mousse souterraine dans les grottes supérieures (y > -28 m)
-## - Petites stalagmites / éclats rocheux sombres dans les grottes profondes (y <= -28 m)
-## Zéro collision, ombres désactivées, et masquage automatique dès que le sol est creusé.
+## Micro-décors procéduraux pour les grottes et galeries (MultiMeshInstance3D) :
+## - Cailloux anguleux et blocs d'éboulis sur les sols plats, teintés selon la strate locale
+## - Stalactites sculptées suspendues aux plafonds voûtés des grottes
+## - Touffes de petits champignons ambrés en bord de galerie (émissif doux sans lumière dynamique)
+## - Coussinets de mousse (grottes hautes) ou stalagmites sombres (grottes profondes)
+## Zéro collision, ombres désactivées, et masquage automatique dès que le sol ou plafond est creusé.
 
 var _terrain: TerrainManager
 var _pebble_mesh: ArrayMesh
 var _moss_mesh: ArrayMesh
 var _spike_mesh: ArrayMesh
+var _stalactite_mesh: ArrayMesh
+var _mushroom_mesh: ArrayMesh
 var _mat_matte: StandardMaterial3D
 var _mat_deep: StandardMaterial3D
+var _mat_mushroom: StandardMaterial3D
 
 var _populated_chunks: Dictionary = {} # Vector3i -> true
 var _chunk_records: Dictionary = {}    # Vector3i -> Dictionary (nodes + instance entries)
@@ -59,6 +63,10 @@ func _setup_shared_resources() -> void:
 		_moss_mesh = _build_moss_cushion_mesh()
 	if _spike_mesh == null:
 		_spike_mesh = _build_rock_spike_mesh()
+	if _stalactite_mesh == null:
+		_stalactite_mesh = _build_stalactite_mesh()
+	if _mushroom_mesh == null:
+		_mushroom_mesh = _build_mushroom_cluster_mesh()
 
 	if _mat_matte == null:
 		_mat_matte = StandardMaterial3D.new()
@@ -71,6 +79,15 @@ func _setup_shared_resources() -> void:
 		_mat_deep.vertex_color_use_as_albedo = true
 		_mat_deep.roughness = 0.56
 		_mat_deep.metallic = 0.14
+
+	if _mat_mushroom == null:
+		_mat_mushroom = StandardMaterial3D.new()
+		_mat_mushroom.vertex_color_use_as_albedo = true
+		_mat_mushroom.roughness = 0.64
+		_mat_mushroom.metallic = 0.02
+		_mat_mushroom.emission_enabled = true
+		_mat_mushroom.emission = Color(0.92, 0.66, 0.22)
+		_mat_mushroom.emission_energy_multiplier = 0.24
 
 
 func _on_chunk_created(coord: Vector3i) -> void:
@@ -101,6 +118,7 @@ func _populate_chunk(coord: Vector3i) -> void:
 	)
 	var chunk_mid_y: float = chunk_origin.y + chunk_size_m * 0.5
 	var is_deep_biome: bool = chunk_mid_y <= -28.0
+	var allow_mushrooms: bool = chunk_mid_y > -46.0
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(hash(Vector4i(coord.x, coord.y, coord.z, world_seed + 6197)))
@@ -113,10 +131,20 @@ func _populate_chunk(coord: Vector3i) -> void:
 	var accent_cols: Array[Color] = []
 	var accent_anchors: Array[Vector3] = []
 
-	var pebble_target: int = 18
-	var accent_target: int = 8 if not is_deep_biome else 7
+	var stalactite_xforms: Array[Transform3D] = []
+	var stalactite_cols: Array[Color] = []
+	var stalactite_anchors: Array[Vector3] = []
 
-	# 1. Petits cailloux & éboulis sur le sol plat des grottes
+	var mushroom_xforms: Array[Transform3D] = []
+	var mushroom_cols: Array[Color] = []
+	var mushroom_anchors: Array[Vector3] = []
+
+	var pebble_target: int = 20
+	var accent_target: int = 6 if not is_deep_biome else 7
+	var stalactite_target: int = 10
+	var mushroom_target: int = 5 if allow_mushrooms else 0
+
+	# 1. Cailloux plats & blocs d'éboulis sur le sol des grottes
 	for _i: int in range(pebble_target * 5):
 		if pebble_xforms.size() >= pebble_target:
 			break
@@ -125,22 +153,23 @@ func _populate_chunk(coord: Vector3i) -> void:
 			rng.randf_range(0.5, chunk_size_m - 0.5),
 			rng.randf_range(0.5, chunk_size_m - 0.5)
 		)
-		var snapped: Dictionary = _snap_to_cave_floor(cand, coord, limit, bedrock_y, 0.62)
+		var snapped: Dictionary = _snap_to_cave_floor(cand, coord, limit, bedrock_y, 0.58)
 		if not bool(snapped["valid"]):
 			continue
 
 		var fpos: Vector3 = snapped["pos"] as Vector3
 		var fnorm: Vector3 = snapped["normal"] as Vector3
-		var sx: float = rng.randf_range(0.11, 0.32)
-		var sy: float = sx * rng.randf_range(0.45, 0.85)
-		var sz: float = sx * rng.randf_range(0.75, 1.30)
+		var is_boulder: bool = rng.randf() < 0.24
+		var sx: float = rng.randf_range(0.28, 0.52) if is_boulder else rng.randf_range(0.12, 0.30)
+		var sy: float = sx * (rng.randf_range(0.55, 0.92) if is_boulder else rng.randf_range(0.32, 0.65))
+		var sz: float = sx * rng.randf_range(0.75, 1.32)
 		var basis: Basis = _make_surface_basis(fnorm, rng.randf_range(0.0, TAU)).scaled(Vector3(sx, sy, sz))
 
-		pebble_xforms.append(Transform3D(basis, fpos - fnorm * 0.02))
+		pebble_xforms.append(Transform3D(basis, fpos - fnorm * 0.03))
 		pebble_cols.append(_pick_pebble_color(fpos.y, rng, cfg))
 		pebble_anchors.append(fpos - fnorm * 0.25)
 
-	# 2. Coussinets de mousse (grottes hautes) ou petits éclats/stalagmites sombres (grottes profondes)
+	# 2. Coussinets de mousse (grottes hautes) ou stalagmites sombres (grottes profondes)
 	for _j: int in range(accent_target * 6):
 		if accent_xforms.size() >= accent_target:
 			break
@@ -159,13 +188,13 @@ func _populate_chunk(coord: Vector3i) -> void:
 		var basis: Basis
 		var col: Color
 		if not is_deep_biome:
-			var rad: float = rng.randf_range(0.28, 0.62)
-			var h: float = rng.randf_range(0.06, 0.14)
+			var rad: float = rng.randf_range(0.24, 0.52)
+			var h: float = rng.randf_range(0.05, 0.12)
 			basis = _make_surface_basis(fnorm, rng.randf_range(0.0, TAU)).scaled(Vector3(rad, h, rad * rng.randf_range(0.8, 1.25)))
-			col = Color(0.15, 0.30, 0.13).lerp(Color(0.27, 0.42, 0.18), rng.randf())
+			col = Color(0.14, 0.26, 0.12).lerp(Color(0.24, 0.36, 0.15), rng.randf())
 		else:
-			var rad: float = rng.randf_range(0.14, 0.28)
-			var h: float = rng.randf_range(0.22, 0.56)
+			var rad: float = rng.randf_range(0.16, 0.30)
+			var h: float = rng.randf_range(0.26, 0.64)
 			basis = _make_surface_basis(fnorm, rng.randf_range(0.0, TAU)).scaled(Vector3(rad, h, rad))
 			col = Color(0.14, 0.16, 0.21).lerp(Color(0.24, 0.27, 0.34), rng.randf())
 
@@ -173,7 +202,55 @@ func _populate_chunk(coord: Vector3i) -> void:
 		accent_cols.append(col)
 		accent_anchors.append(fpos - fnorm * 0.25)
 
-	if pebble_xforms.is_empty() and accent_xforms.is_empty():
+	# 3. Stalactites suspendues aux plafonds voûtés des grottes
+	for _k: int in range(stalactite_target * 6):
+		if stalactite_xforms.size() >= stalactite_target:
+			break
+		var cand: Vector3 = chunk_origin + Vector3(
+			rng.randf_range(0.7, chunk_size_m - 0.7),
+			rng.randf_range(0.7, chunk_size_m - 0.7),
+			rng.randf_range(0.7, chunk_size_m - 0.7)
+		)
+		var snapped: Dictionary = _snap_to_cave_ceiling(cand, coord, limit, bedrock_y, -0.58)
+		if not bool(snapped["valid"]):
+			continue
+
+		var cpos: Vector3 = snapped["pos"] as Vector3
+		var cnorm: Vector3 = snapped["normal"] as Vector3
+		# Pend verticalement par gravité (léger suivi de l'inclinaison du plafond)
+		var hang_dir: Vector3 = cnorm.lerp(Vector3.DOWN, 0.78).normalized()
+		var rad: float = rng.randf_range(0.14, 0.30)
+		var length: float = rng.randf_range(0.55, 1.35)
+		var basis: Basis = _make_surface_basis(hang_dir, rng.randf_range(0.0, TAU)).scaled(Vector3(rad, length, rad * rng.randf_range(0.82, 1.18)))
+
+		stalactite_xforms.append(Transform3D(basis, cpos - cnorm * 0.12))
+		stalactite_cols.append(_pick_stalactite_color(cpos.y, rng, cfg))
+		stalactite_anchors.append(cpos - cnorm * 0.28)
+
+	# 4. Petites touffes de champignons ambrés de grotte (sans lumière dynamique)
+	for _m: int in range(mushroom_target * 7):
+		if mushroom_xforms.size() >= mushroom_target:
+			break
+		var cand: Vector3 = chunk_origin + Vector3(
+			rng.randf_range(0.6, chunk_size_m - 0.6),
+			rng.randf_range(0.6, chunk_size_m - 0.6),
+			rng.randf_range(0.6, chunk_size_m - 0.6)
+		)
+		var snapped: Dictionary = _snap_to_cave_floor(cand, coord, limit, bedrock_y, 0.74)
+		if not bool(snapped["valid"]):
+			continue
+
+		var mpos: Vector3 = snapped["pos"] as Vector3
+		var mnorm: Vector3 = snapped["normal"] as Vector3
+		var sc: float = rng.randf_range(0.16, 0.29)
+		var basis: Basis = _make_surface_basis(mnorm, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.25), sc))
+		var col: Color = Color(0.98, 0.84, 0.44).lerp(Color(0.92, 0.62, 0.22), rng.randf())
+
+		mushroom_xforms.append(Transform3D(basis, mpos - mnorm * 0.02))
+		mushroom_cols.append(col)
+		mushroom_anchors.append(mpos - mnorm * 0.25)
+
+	if pebble_xforms.is_empty() and accent_xforms.is_empty() and stalactite_xforms.is_empty() and mushroom_xforms.is_empty():
 		return
 
 	var created_nodes: Array[Node] = []
@@ -204,6 +281,31 @@ func _populate_chunk(coord: Vector3i) -> void:
 		)
 		created_nodes.append(a_pair["node"] as Node)
 		groups.append(a_pair)
+
+	if not stalactite_xforms.is_empty():
+		var s_mat: Material = _mat_deep if chunk_mid_y <= -48.0 else _mat_matte
+		var s_pair: Dictionary = _create_multimesh_group(
+			"CaveStalactites_%d_%d_%d" % [coord.x, coord.y, coord.z],
+			_stalactite_mesh,
+			s_mat,
+			stalactite_xforms,
+			stalactite_cols,
+			stalactite_anchors
+		)
+		created_nodes.append(s_pair["node"] as Node)
+		groups.append(s_pair)
+
+	if not mushroom_xforms.is_empty():
+		var m_pair: Dictionary = _create_multimesh_group(
+			"CaveMushrooms_%d_%d_%d" % [coord.x, coord.y, coord.z],
+			_mushroom_mesh,
+			_mat_mushroom,
+			mushroom_xforms,
+			mushroom_cols,
+			mushroom_anchors
+		)
+		created_nodes.append(m_pair["node"] as Node)
+		groups.append(m_pair)
 
 	_chunk_records[coord] = {
 		"nodes": created_nodes,
@@ -303,20 +405,91 @@ func _snap_to_cave_floor(
 	}
 
 
+func _snap_to_cave_ceiling(
+	start_pos: Vector3,
+	expected_coord: Vector3i,
+	limit: float,
+	bedrock_y: float,
+	max_normal_y: float
+) -> Dictionary:
+	var d0: float = _terrain.get_density_at(start_pos)
+	if d0 <= -1.45 or d0 >= 1.45:
+		return {"valid": false}
+
+	var vs: float = _terrain.get_voxel_size()
+	var cur: Vector3 = start_pos
+	var cur_d: float = d0
+	var normal: Vector3 = Vector3.DOWN
+
+	for _step: int in range(4):
+		var grad: Vector3 = _sample_density_gradient(cur, vs * 0.65)
+		var g_len_sq: float = grad.length_squared()
+		if g_len_sq < 0.0001:
+			return {"valid": false}
+		normal = grad / sqrt(g_len_sq)
+		if absf(cur_d) < 0.06:
+			break
+		cur -= normal * clampf(cur_d * vs * 0.80, -0.90, 0.90)
+		cur_d = _terrain.get_density_at(cur)
+
+	# Au plafond, le gradient (solide '-' -> air '+') pointe vers le bas (normal.y < 0)
+	if absf(cur_d) > 0.16 or normal.y > max_normal_y:
+		return {"valid": false}
+	if absf(cur.x) > limit or absf(cur.z) > limit or cur.y <= bedrock_y + 3.0:
+		return {"valid": false}
+
+	var cws: float = _terrain.get_chunk_world_size()
+	var actual_coord: Vector3i = Vector3i(floori(cur.x / cws), floori(cur.y / cws), floori(cur.z / cws))
+	if actual_coord != expected_coord:
+		return {"valid": false}
+
+	var surf_y: float = _terrain.get_surface_height(cur.x, cur.z)
+	if cur.y > surf_y - 6.5:
+		return {"valid": false}
+
+	# Roche solide au-dessus (-normal) + hauteur libre suffisante sous le plafond (+normal / bas)
+	if _terrain.get_density_at(cur - normal * 0.42) >= -0.15:
+		return {"valid": false}
+	if _terrain.get_density_at(cur + Vector3.DOWN * 0.95) <= 0.12:
+		return {"valid": false}
+	if _terrain.get_density_at(cur + Vector3.DOWN * 2.15) <= 0.08:
+		return {"valid": false}
+
+	return {
+		"valid": true,
+		"pos": cur,
+		"normal": normal,
+	}
+
+
 func _pick_pebble_color(y: float, rng: RandomNumberGenerator, cfg: MineGenerationConfig) -> Color:
 	var t: float = rng.randf()
 	if cfg == null:
-		return Color(0.32, 0.31, 0.30).lerp(Color(0.20, 0.21, 0.23), t)
+		return Color(0.48, 0.39, 0.25).lerp(Color(0.28, 0.24, 0.18), t)
 	if y > cfg.dirt_max_depth:
-		return cfg.color_dirt_a.lerp(cfg.color_limestone_b, t * 0.65)
+		return Color(0.50, 0.39, 0.24).lerp(Color(0.32, 0.24, 0.15), t)
 	if y > cfg.limestone_max_depth:
-		return cfg.color_limestone_a.lerp(cfg.color_limestone_b, t)
+		return Color(0.56, 0.44, 0.26).lerp(Color(0.38, 0.30, 0.19), t)
 	if y > cfg.granite_max_depth:
 		var base: Color = cfg.color_slate_rock_a.lerp(cfg.color_slate_rock_b, t)
-		if rng.randf() < 0.22:
-			return base.lerp(Color(0.42, 0.29, 0.19), 0.45) # Éclat oxydé cuivre
+		if rng.randf() < 0.24:
+			return base.lerp(Color(0.45, 0.32, 0.18), 0.45) # Éclat poussière ocre/cuivre
 		return base
 	return cfg.color_deep_basalt_a.lerp(cfg.color_deep_basalt_b, t)
+
+
+func _pick_stalactite_color(y: float, rng: RandomNumberGenerator, cfg: MineGenerationConfig) -> Color:
+	var t: float = rng.randf()
+	if y > -28.0:
+		# Ocre-grès chaud accordé aux voûtes sculptées
+		return Color(0.52, 0.41, 0.24).lerp(Color(0.36, 0.27, 0.16), t)
+	if y > -52.0:
+		if cfg != null:
+			return cfg.color_slate_rock_a.lerp(cfg.color_slate_rock_b, t)
+		return Color(0.26, 0.28, 0.31).lerp(Color(0.16, 0.17, 0.20), t)
+	if cfg != null:
+		return cfg.color_deep_basalt_a.lerp(cfg.color_deep_basalt_b, t)
+	return Color(0.14, 0.16, 0.20).lerp(Color(0.09, 0.11, 0.15), t)
 
 
 func _sample_density_gradient(pos: Vector3, eps: float) -> Vector3:
@@ -379,7 +552,7 @@ func _on_terrain_modified(world_center: Vector3, radius: float) -> void:
 
 
 func _build_pebble_mesh() -> ArrayMesh:
-	# Caillou facetté anguleux (pyramide tronquée irrégulière à 6 côtés, 12 triangles)
+	# Caillou / bloc rocheux facetté anguleux (6 côtés, 18 triangles)
 	var verts: PackedVector3Array = PackedVector3Array()
 	var norms: PackedVector3Array = PackedVector3Array()
 	var cols: PackedColorArray = PackedColorArray()
@@ -401,7 +574,7 @@ func _build_pebble_mesh() -> ArrayMesh:
 		Vector3(0.32, 0.84, -0.34),
 	]
 	var top_center: Vector3 = Vector3(0.02, 0.96, 0.0)
-	var shade_base: Color = Color(0.76, 0.76, 0.78)
+	var shade_base: Color = Color(0.74, 0.72, 0.70)
 	var shade_top: Color = Color(1.0, 1.0, 1.0)
 
 	for i: int in range(6):
@@ -409,6 +582,108 @@ func _build_pebble_mesh() -> ArrayMesh:
 		_push_tri(verts, norms, cols, base_ring[i], base_ring[nxt], top_ring[nxt], shade_base, shade_base, shade_top)
 		_push_tri(verts, norms, cols, base_ring[i], top_ring[nxt], top_ring[i], shade_base, shade_top, shade_top)
 		_push_tri(verts, norms, cols, top_ring[i], top_ring[nxt], top_center, shade_top, shade_top, shade_top)
+
+	return _finalize_array_mesh(verts, norms, cols)
+
+
+func _build_stalactite_mesh() -> ArrayMesh:
+	# Stalactite sculptée segmentée (1 pointe principale + 1 petite pointe accolée, orientée vers +Y puis retournée)
+	var verts: PackedVector3Array = PackedVector3Array()
+	var norms: PackedVector3Array = PackedVector3Array()
+	var cols: PackedColorArray = PackedColorArray()
+
+	var parts: Array[Dictionary] = [
+		{"off": Vector3(0.0, 0.0, 0.0), "r0": 0.95, "r1": 0.52, "r2": 0.22, "h1": 0.36, "h2": 0.72, "ht": 1.0, "tilt": Vector3(0.06, 0.0, -0.04)},
+		{"off": Vector3(0.55, 0.0, 0.25), "r0": 0.52, "r1": 0.28, "r2": 0.12, "h1": 0.24, "h2": 0.46, "ht": 0.64, "tilt": Vector3(-0.04, 0.0, 0.05)},
+	]
+	var c_root: Color = Color(0.68, 0.65, 0.62)
+	var c_mid: Color = Color(0.88, 0.86, 0.84)
+	var c_tip: Color = Color(1.04, 1.02, 0.98)
+
+	var segs: int = 5
+	for part_var: Variant in parts:
+		var p: Dictionary = part_var as Dictionary
+		var o: Vector3 = p["off"] as Vector3
+		var tilt: Vector3 = p["tilt"] as Vector3
+		var r0: float = float(p["r0"])
+		var r1: float = float(p["r1"])
+		var r2: float = float(p["r2"])
+		var h1: float = float(p["h1"])
+		var h2: float = float(p["h2"])
+		var ht: float = float(p["ht"])
+
+		var ring0: Array[Vector3] = []
+		var ring1: Array[Vector3] = []
+		var ring2: Array[Vector3] = []
+		for i: int in range(segs):
+			var a: float = (float(i) / float(segs)) * TAU
+			var jitter: float = 1.0 + (0.12 if (i % 2 == 0) else -0.08)
+			var ca: float = cos(a) * jitter
+			var sa: float = sin(a) * jitter
+			ring0.append(o + Vector3(ca * r0, 0.0, sa * r0))
+			ring1.append(o + tilt * 0.35 + Vector3(ca * r1, h1, sa * r1))
+			ring2.append(o + tilt * 0.72 + Vector3(ca * r2, h2, sa * r2))
+		var tip: Vector3 = o + tilt + Vector3(0.0, ht, 0.0)
+
+		for i: int in range(segs):
+			var nxt: int = (i + 1) % segs
+			_push_tri(verts, norms, cols, ring0[i], ring0[nxt], ring1[nxt], c_root, c_root, c_mid)
+			_push_tri(verts, norms, cols, ring0[i], ring1[nxt], ring1[i], c_root, c_mid, c_mid)
+			_push_tri(verts, norms, cols, ring1[i], ring1[nxt], ring2[nxt], c_mid, c_mid, c_tip)
+			_push_tri(verts, norms, cols, ring1[i], ring2[nxt], ring2[i], c_mid, c_tip, c_tip)
+			_push_tri(verts, norms, cols, ring2[i], ring2[nxt], tip, c_tip, c_tip, c_tip)
+
+	return _finalize_array_mesh(verts, norms, cols)
+
+
+func _build_mushroom_cluster_mesh() -> ArrayMesh:
+	# Touffe stylisée de 3 petits champignons de grotte (pieds crème + chapeaux bombés chauds)
+	var verts: PackedVector3Array = PackedVector3Array()
+	var norms: PackedVector3Array = PackedVector3Array()
+	var cols: PackedColorArray = PackedColorArray()
+
+	var shrooms: Array[Dictionary] = [
+		{"off": Vector3(0.0, 0.0, 0.0), "stem_r": 0.14, "stem_h": 0.62, "cap_r": 0.44, "cap_h": 0.34, "lean": Vector3(0.05, 0.0, 0.02)},
+		{"off": Vector3(0.48, 0.0, 0.28), "stem_r": 0.10, "stem_h": 0.44, "cap_r": 0.32, "cap_h": 0.24, "lean": Vector3(0.08, 0.0, 0.06)},
+		{"off": Vector3(-0.36, 0.0, 0.34), "stem_r": 0.09, "stem_h": 0.34, "cap_r": 0.25, "cap_h": 0.20, "lean": Vector3(-0.07, 0.0, 0.05)},
+	]
+	var c_stem_bot: Color = Color(0.55, 0.48, 0.38)
+	var c_stem_top: Color = Color(0.84, 0.78, 0.66)
+	var c_cap_rim: Color = Color(0.88, 0.76, 0.56)
+	var c_cap_top: Color = Color(1.0, 0.98, 0.88)
+
+	var segs: int = 5
+	for sh_var: Variant in shrooms:
+		var sh: Dictionary = sh_var as Dictionary
+		var o: Vector3 = sh["off"] as Vector3
+		var lean: Vector3 = sh["lean"] as Vector3
+		var sr: float = float(sh["stem_r"])
+		var sh_h: float = float(sh["stem_h"])
+		var cr: float = float(sh["cap_r"])
+		var ch: float = float(sh["cap_h"])
+
+		var s_bot: Array[Vector3] = []
+		var s_top: Array[Vector3] = []
+		var c_rim: Array[Vector3] = []
+		for i: int in range(segs):
+			var a: float = (float(i) / float(segs)) * TAU
+			var ca: float = cos(a)
+			var sa: float = sin(a)
+			s_bot.append(o + Vector3(ca * sr * 1.15, 0.0, sa * sr * 1.15))
+			s_top.append(o + lean + Vector3(ca * sr * 0.82, sh_h, sa * sr * 0.82))
+			c_rim.append(o + lean + Vector3(ca * cr, sh_h - ch * 0.12, sa * cr))
+		var cap_apex: Vector3 = o + lean + Vector3(0.0, sh_h + ch, 0.0)
+		var gill_center: Vector3 = o + lean + Vector3(0.0, sh_h - ch * 0.04, 0.0)
+		var c_gill: Color = Color(0.62, 0.50, 0.34)
+
+		for i: int in range(segs):
+			var nxt: int = (i + 1) % segs
+			# Pied
+			_push_tri(verts, norms, cols, s_bot[i], s_bot[nxt], s_top[nxt], c_stem_bot, c_stem_bot, c_stem_top)
+			_push_tri(verts, norms, cols, s_bot[i], s_top[nxt], s_top[i], c_stem_bot, c_stem_top, c_stem_top)
+			# Dessus et dessous du chapeau bombé
+			_push_tri(verts, norms, cols, c_rim[i], c_rim[nxt], cap_apex, c_cap_rim, c_cap_rim, c_cap_top)
+			_push_tri(verts, norms, cols, c_rim[nxt], c_rim[i], gill_center, c_gill, c_gill, c_stem_top)
 
 	return _finalize_array_mesh(verts, norms, cols)
 

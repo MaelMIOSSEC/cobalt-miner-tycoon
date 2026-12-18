@@ -1,17 +1,16 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Shader géologique triplanaire PBR piloté par les 5 strates bakées sous Blender :
-// - Grass (surface prairie)
-// - Dirt (terre battue & galets : surface creusée et strate 0..-12 m)
-// - Limestone (calcaire sédimentaire stratifié : -12..-28 m)
-// - Slate (ardoise fracturée #1E2024 + oxydation cuivre : -28..-52 m)
-// - Basalt (basalte volcanique profond & humide : -52..-78 m)
+// Shader géologique triplanaire PBR "Mine Sculptée & Peinte" piloté par les 5 strates Blender :
+// - Grass : prairie peinte chaleureuse (surface)
+// - Dirt : terre sombre tassée incrustée de galets anguleux ocre (surface creusée, 0..-12 m,
+//   et sols plats de galeries souterraines)
+// - Limestone : parois rocheuses chaudes ocre-grès sculptées sans grille (-12..-28 m)
+// - Slate : blocs rocheux facettés gris ardoise #1E2024 à poussière chaude (-28..-52 m)
+// - Basalt : roche volcanique profonde sculptée et humide (-52..-78 m)
 // Optimisé 60 FPS sur GPU intégré (Intel UHD) :
-// - Textures 512x512 légères (~5 Mo VRAM au total)
-// - Échantillonnage conditionnel par strate active (w > 0.01) : 1 à 2 strates lues par pixel
-// - Reconstruction sûre de Z sur les normal maps (compatible PNG brut et compression BC5/RGTC)
-// - Atténuation douce des normales avec la distance (zéro scintillement au loin).
+// - Textures 512x512 légères (~5 Mo VRAM), branchement par strate active (w > 0.01)
+// - Décodage normal map compatible PNG brut et compression BC5/RGTC + fondu à distance.
 
 uniform bool use_textures = false;
 
@@ -36,11 +35,11 @@ uniform sampler2D basalt_normal : hint_normal, repeat_enable, filter_linear_mipm
 uniform sampler2D basalt_roughness : hint_default_white, repeat_enable, filter_linear_mipmap;
 
 uniform float grass_uv_scale : hint_range(0.05, 1.5) = 0.28;
-uniform float dirt_uv_scale : hint_range(0.05, 1.5) = 0.34;
-uniform float limestone_uv_scale : hint_range(0.05, 1.5) = 0.24;
-uniform float slate_uv_scale : hint_range(0.05, 1.5) = 0.26;
-uniform float basalt_uv_scale : hint_range(0.05, 1.5) = 0.28;
-uniform float normal_strength : hint_range(0.0, 2.0) = 1.15;
+uniform float dirt_uv_scale : hint_range(0.05, 1.5) = 0.36;
+uniform float limestone_uv_scale : hint_range(0.05, 1.5) = 0.20;
+uniform float slate_uv_scale : hint_range(0.05, 1.5) = 0.24;
+uniform float basalt_uv_scale : hint_range(0.05, 1.5) = 0.26;
+uniform float normal_strength : hint_range(0.0, 2.0) = 1.25;
 
 // Paramètres de teinte macro / biomes / fallback procédural
 uniform vec3 grass_low_color : source_color = vec3(0.16, 0.27, 0.13);
@@ -49,7 +48,7 @@ uniform vec3 grass_dry_color : source_color = vec3(0.41, 0.44, 0.21);
 uniform vec3 packed_dirt_color : source_color = vec3(0.36, 0.27, 0.19);
 uniform vec3 damp_soil_color : source_color = vec3(0.23, 0.17, 0.12);
 uniform vec3 dark_rock_color : source_color = vec3(0.118, 0.125, 0.141);
-uniform vec3 cave_moss_color : source_color = vec3(0.14, 0.27, 0.13);
+uniform vec3 cave_moss_color : source_color = vec3(0.13, 0.24, 0.11);
 
 uniform float grass_min_y = 0.8;
 uniform float grass_max_y = 5.4;
@@ -180,23 +179,32 @@ void fragment() {
 	float steep_cliff = 1.0 - smoothstep(0.18, 0.45, wn.y);
 	float to_subsurface = clamp(max(smoothstep(0.05, 0.42, destruction), surface_dirt * 0.85), 0.0, 1.0);
 
-	// Affleurement calcaire naturel sur les falaises très raides près de la surface
-	float cliff_rock = steep_cliff * u_dirt * (1.0 - smoothstep(0.30, 0.46, destruction) * (1.0 - smoothstep(0.48, 0.70, destruction))) * 0.38;
+	// Parois raides près de la surface : affleurement chaud de roche ocre-calcaire
+	float is_forecourt_pad = smoothstep(0.30, 0.44, destruction) * (1.0 - smoothstep(0.48, 0.70, destruction));
+	float cliff_rock = steep_cliff * u_dirt * (1.0 - is_forecourt_pad) * 0.45;
 	float sub_dirt = max(0.0, u_dirt - cliff_rock);
 	float sub_lime = u_limestone + cliff_rock;
 
+	// Sols plats de galeries souterraines : lit de terre sombre & galets incrustés
+	// face aux parois rocheuses sculptées (comme sur la référence de mine)
+	float is_underground = 1.0 - smoothstep(-5.5, 0.0, world_pos.y);
+	float cave_floor_mask = smoothstep(0.62, 0.88, wn.y) * is_underground;
+	float mid_upper_cave = smoothstep(-48.0, -34.0, world_pos.y);
+	float floor_patch = smoothstep(0.28, 0.68, fbm_2d(world_pos.xz * 0.22 + vec2(9.4, 3.8)));
+	float cave_floor_dirt = cave_floor_mask * mid_upper_cave * mix(0.48, 0.82, floor_patch);
+
+	// Déplace une fraction de la roche du plancher vers la strate terre/galets (conserve somme = 1.0)
+	float floor_rock_keep = 1.0 - cave_floor_dirt;
 	float w_grass = 1.0 - to_subsurface;
-	float w_dirt = to_subsurface * sub_dirt;
-	float w_limestone = to_subsurface * sub_lime;
-	float w_slate = to_subsurface * u_slate;
-	float w_basalt = to_subsurface * u_basalt;
+	float w_dirt = to_subsurface * (sub_dirt + (sub_lime + u_slate + u_basalt) * cave_floor_dirt);
+	float w_limestone = to_subsurface * sub_lime * floor_rock_keep;
+	float w_slate = to_subsurface * u_slate * floor_rock_keep;
+	float w_basalt = to_subsurface * u_basalt * floor_rock_keep;
 	float rock_weight = w_limestone + w_slate + w_basalt;
 
-	// Biomes de sols de grottes (mousse souterraine sur sols supérieurs + humidité profonde)
-	float is_underground = 1.0 - smoothstep(-5.5, 0.0, world_pos.y);
-	float cave_floor_mask = smoothstep(0.60, 0.88, wn.y) * is_underground;
-	float upper_cave = smoothstep(-27.0, -13.5, world_pos.y);
-	float moss_patch = smoothstep(0.48, 0.76, fbm_2d(world_pos.xz * 0.26 + vec2(2.7, 6.1)));
+	// Touches discrètes de mousse souterraine en bordure des grottes supérieures
+	float upper_cave = smoothstep(-26.0, -13.0, world_pos.y);
+	float moss_patch = smoothstep(0.58, 0.84, fbm_2d(world_pos.xz * 0.28 + vec2(2.7, 6.1)));
 	float cave_moss_mask = cave_floor_mask * upper_cave * moss_patch * to_subsurface;
 
 	vec3 accum_albedo = vec3(0.0);
@@ -205,10 +213,10 @@ void fragment() {
 	float accum_w = 0.0;
 
 	if (use_textures) {
-		float moss_w = cave_moss_mask * 0.76;
+		float moss_w = cave_moss_mask * 0.45;
 		float sub_keep = 1.0 - moss_w;
 
-		// 1. Herbe de surface (et mousse de grottes supérieures)
+		// 1. Herbe de surface (et touches de mousse de grottes supérieures)
 		if (max(w_grass, moss_w) > 0.01) {
 			vec3 ga;
 			vec3 gn;
@@ -228,7 +236,7 @@ void fragment() {
 				accum_w += w_grass;
 			}
 			if (moss_w > 0.01) {
-				vec3 moss_col = mix(ga * vec3(0.65, 0.88, 0.62), cave_moss_color, 0.35);
+				vec3 moss_col = mix(ga * vec3(0.60, 0.84, 0.56), cave_moss_color, 0.42);
 				accum_albedo += moss_col * moss_w;
 				accum_normal += gn * moss_w;
 				accum_rough += 0.92 * moss_w;
@@ -241,51 +249,55 @@ void fragment() {
 		float w_slate_eff = w_slate * sub_keep;
 		float w_basalt_eff = w_basalt * sub_keep;
 
-		// 2. Terre battue / argile / parvis gravillonné (0..-12 m)
+		// 2. Terre sombre tassée & galets anguleux incrustés (0..-12 m & sols de grottes)
 		if (w_dirt_eff > 0.01) {
 			vec3 da;
 			vec3 dn;
 			float dr;
 			sample_triplanar_pbr(
 				dirt_albedo, dirt_normal, dirt_roughness,
-				world_pos, wn, tri_w, dirt_uv_scale, eff_normal * 0.92,
+				world_pos, wn, tri_w, dirt_uv_scale, eff_normal * 0.96,
 				da, dn, dr
 			);
-			da *= mix(0.86, 1.12, macro_n);
+			da *= mix(0.84, 1.12, macro_n);
+			// En grotte profonde (-28..-48 m), assombrit légèrement la terre du sol pour l'accorder à l'ardoise
+			float deep_floor_tint = smoothstep(-36.0, -24.0, world_pos.y);
+			da *= mix(vec3(0.68, 0.67, 0.72), vec3(1.0, 0.98, 0.94), deep_floor_tint);
 			// Préserve la teinte du parvis gravillonné (COLOR.a ≈ 0.44)
-			float gravel_hint = smoothstep(0.30, 0.44, destruction) * (1.0 - smoothstep(0.48, 0.70, destruction));
-			da = mix(da, COLOR.rgb * 0.96, gravel_hint * 0.62);
+			da = mix(da, COLOR.rgb * 0.96, is_forecourt_pad * 0.62);
 			accum_albedo += da * w_dirt_eff;
 			accum_normal += dn * w_dirt_eff;
 			accum_rough += dr * w_dirt_eff;
 			accum_w += w_dirt_eff;
 		}
 
-		// 3. Calcaire stratifié (-12..-28 m)
+		// 3. Parois ocre-grès sculptées (-12..-28 m)
 		if (w_lime_eff > 0.01) {
 			vec3 la;
 			vec3 ln;
 			float lr;
 			sample_triplanar_pbr(
 				limestone_albedo, limestone_normal, limestone_roughness,
-				world_pos, wn, tri_w, limestone_uv_scale, eff_normal,
+				world_pos, wn, tri_w, limestone_uv_scale, eff_normal * 1.05,
 				la, ln, lr
 			);
-			la *= mix(0.86, 1.12, rock_macro);
+			// Nuance macro chaude terre/ocre sur de grandes parois pour renforcer le côté peint à la main
+			vec3 wall_tint = mix(vec3(0.82, 0.78, 0.72), vec3(1.14, 1.08, 0.96), rock_macro);
+			la *= wall_tint;
 			accum_albedo += la * w_lime_eff;
 			accum_normal += ln * w_lime_eff;
 			accum_rough += lr * w_lime_eff;
 			accum_w += w_lime_eff;
 		}
 
-		// 4. Ardoise fracturée #1E2024 + oxydation cuivre (-28..-52 m)
+		// 4. Blocs d'ardoise sculptée #1E2024 (-28..-52 m)
 		if (w_slate_eff > 0.01) {
 			vec3 sa;
 			vec3 sn;
 			float sr;
 			sample_triplanar_pbr(
 				slate_albedo, slate_normal, slate_roughness,
-				world_pos, wn, tri_w, slate_uv_scale, eff_normal * 1.05,
+				world_pos, wn, tri_w, slate_uv_scale, eff_normal * 1.08,
 				sa, sn, sr
 			);
 			sa *= mix(0.84, 1.14, rock_macro);
@@ -295,7 +307,7 @@ void fragment() {
 			accum_w += w_slate_eff;
 		}
 
-		// 5. Basalte profond volcanique (-52..-78 m)
+		// 5. Basalte volcanique profond (-52..-78 m)
 		if (w_basalt_eff > 0.01) {
 			vec3 ba;
 			vec3 bn;
@@ -316,30 +328,31 @@ void fragment() {
 		accum_albedo *= inv_w;
 		accum_rough *= inv_w;
 	} else {
-		// Fallback léger si le shader est utilisé sans textures liées
 		vec3 grass_fb = mix(grass_low_color, grass_mid_color, clamp(height_t * 0.5 + macro_n * 0.5, 0.0, 1.0));
 		grass_fb = mix(grass_fb, grass_dry_color, smoothstep(0.55, 0.88, macro_n) * 0.45);
 		vec3 dirt_fb = mix(damp_soil_color, packed_dirt_color, macro_n);
 		vec3 rock_fb = mix(COLOR.rgb, dark_rock_color, 0.16) * mix(0.88, 1.10, rock_macro);
-		rock_fb = mix(rock_fb, cave_moss_color, cave_moss_mask * 0.72);
+		rock_fb = mix(rock_fb, cave_moss_color, cave_moss_mask * 0.55);
 
 		accum_albedo = grass_fb * w_grass + dirt_fb * w_dirt + rock_fb * rock_weight;
 		accum_normal = wn;
 		accum_rough = 0.88 * w_grass + 0.90 * w_dirt + 0.80 * rock_weight;
 	}
 
-	// Humidité de grottes profondes & micro-paillettes minérales sous la lampe frontale
+	// Humidité de grottes profondes & micro-éclats minéraux sous la lampe frontale
 	float wetness_noise = triplanar_noise(world_pos + vec3(3.1, 6.5, 1.9), tri_w, 0.22);
-	float wetness = smoothstep(0.50, 0.82, wetness_noise) * is_underground * rock_weight * (0.32 + u_basalt * 0.55 + cave_floor_mask * 0.28) * (1.0 - cave_moss_mask);
+	float wetness = smoothstep(0.50, 0.82, wetness_noise) * is_underground * rock_weight * (0.30 + u_basalt * 0.55 + cave_floor_mask * 0.25) * (1.0 - cave_moss_mask);
 	accum_albedo *= mix(1.0, 0.76, wetness);
 
 	float sparkle_n = triplanar_noise(world_pos, tri_w, 16.5);
-	float mineral_sparkle = smoothstep(0.87, 0.96, sparkle_n) * (u_slate * 0.55 + u_basalt * 0.85) * rock_weight * (1.0 - cave_moss_mask);
-	accum_albedo += vec3(0.09, 0.12, 0.17) * mineral_sparkle * 0.40;
+	float mineral_sparkle = smoothstep(0.88, 0.96, sparkle_n) * (u_slate * 0.50 + u_basalt * 0.85) * rock_weight * (1.0 - cave_moss_mask);
+	accum_albedo += vec3(0.09, 0.12, 0.17) * mineral_sparkle * 0.36;
 
-	// Légère occlusion directionnelle haut/bas pour renforcer la lisibilité des volumes
-	float slope_ao = mix(0.87, 1.03, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0));
-	ALBEDO = clamp(accum_albedo * slope_ao, vec3(0.018), vec3(0.94));
+	// Contraste directionnel marqué voûte/plancher pour accentuer les volumes sculptés en grotte
+	float ceiling_depth_ao = mix(0.78, 1.04, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0));
+	float surface_ao = mix(0.88, 1.03, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0));
+	float slope_ao = mix(surface_ao, ceiling_depth_ao, is_underground);
+	ALBEDO = clamp(accum_albedo * slope_ao, vec3(0.016), vec3(0.94));
 
 	vec3 final_wn = length(accum_normal) > 0.001 ? normalize(accum_normal) : wn;
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_wn, 0.0)).xyz);
@@ -348,5 +361,5 @@ void fragment() {
 	final_rough = mix(final_rough, 0.24, mineral_sparkle);
 	ROUGHNESS = clamp(final_rough, 0.22, 0.97);
 	SPECULAR = mix(0.16, mix(0.28, 0.58, max(wetness * 0.75, mineral_sparkle)), rock_weight);
-	METALLIC = mineral_sparkle * 0.32;
+	METALLIC = mineral_sparkle * 0.30;
 }
