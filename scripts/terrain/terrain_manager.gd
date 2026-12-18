@@ -15,12 +15,30 @@ signal mine_reset(new_seed: int)
 const DEFAULT_CONFIG_PATH: String = "res://resources/default_mine_config.tres"
 const CAVE_STREAM_INTERVAL: float = 0.14
 const MAX_STREAM_CREATES_PER_TICK: int = 2
+const TERRAIN_TEXTURE_PARAMS: Dictionary = {
+	"grass_albedo": "res://assets/textures/terrain/grass_albedo.png",
+	"grass_normal": "res://assets/textures/terrain/grass_normal.png",
+	"grass_roughness": "res://assets/textures/terrain/grass_roughness.png",
+	"dirt_albedo": "res://assets/textures/terrain/dirt_albedo.png",
+	"dirt_normal": "res://assets/textures/terrain/dirt_normal.png",
+	"dirt_roughness": "res://assets/textures/terrain/dirt_roughness.png",
+	"limestone_albedo": "res://assets/textures/terrain/limestone_albedo.png",
+	"limestone_normal": "res://assets/textures/terrain/limestone_normal.png",
+	"limestone_roughness": "res://assets/textures/terrain/limestone_roughness.png",
+	"slate_albedo": "res://assets/textures/terrain/slate_albedo.png",
+	"slate_normal": "res://assets/textures/terrain/slate_normal.png",
+	"slate_roughness": "res://assets/textures/terrain/slate_roughness.png",
+	"basalt_albedo": "res://assets/textures/terrain/basalt_albedo.png",
+	"basalt_normal": "res://assets/textures/terrain/basalt_normal.png",
+	"basalt_roughness": "res://assets/textures/terrain/basalt_roughness.png",
+}
 
 @export var config: MineGenerationConfig
 
 var generator: TerrainGenerator
 var _terrain_material: Material
 var _bedrock_floor: StaticBody3D
+var _cave_details: Node3D
 var _chunks: Dictionary = {} # Vector3i -> TerrainChunk
 var _dirty_queue: Array[Vector3i] = []
 var _dirty_set: Dictionary = {} # Vector3i -> true
@@ -48,6 +66,26 @@ func _initialize_mine() -> void:
 	_terrain_material = _create_terrain_material(config.material_mode)
 	_build_bedrock_safety_floor()
 	_generate_initial_surface()
+	_setup_cave_details()
+
+
+func _setup_cave_details() -> void:
+	if is_instance_valid(_cave_details):
+		_cave_details.call("clear_all")
+		_cave_details.queue_free()
+		_cave_details = null
+	if not config.enable_caves or not config.enable_cave_details:
+		return
+	var script_path: String = "res://scripts/world/cave_detail_spawner.gd"
+	if not ResourceLoader.exists(script_path):
+		return
+	var detail_script: Script = load(script_path) as Script
+	if detail_script == null:
+		return
+	_cave_details = detail_script.new() as Node3D
+	_cave_details.name = "CaveDetailSpawner"
+	add_child(_cave_details)
+	_cave_details.call("setup", self)
 
 
 func _create_terrain_material(mode: MineGenerationConfig.MaterialMode) -> Material:
@@ -56,6 +94,7 @@ func _create_terrain_material(mode: MineGenerationConfig.MaterialMode) -> Materi
 		if shader_res != null:
 			var shader_mat: ShaderMaterial = ShaderMaterial.new()
 			shader_mat.shader = shader_res
+			_bind_terrain_textures(shader_mat)
 			return shader_mat
 
 	# Matériau léger 100 % procédural à vertex colors (60 FPS sur GPU intégré Intel UHD)
@@ -64,6 +103,23 @@ func _create_terrain_material(mode: MineGenerationConfig.MaterialMode) -> Materi
 	std_mat.roughness = 0.88
 	std_mat.metallic = 0.05
 	return std_mat
+
+
+func _bind_terrain_textures(shader_mat: ShaderMaterial) -> void:
+	var loaded_count: int = 0
+	for param_key: Variant in TERRAIN_TEXTURE_PARAMS.keys():
+		var param_name: String = str(param_key)
+		var tex_path: String = str(TERRAIN_TEXTURE_PARAMS[param_key])
+		if not ResourceLoader.exists(tex_path):
+			continue
+		var tex: Texture2D = load(tex_path) as Texture2D
+		if tex != null:
+			shader_mat.set_shader_parameter(param_name, tex)
+			loaded_count += 1
+	var all_loaded: bool = loaded_count == TERRAIN_TEXTURE_PARAMS.size()
+	shader_mat.set_shader_parameter("use_textures", all_loaded)
+	if not all_loaded:
+		push_warning("TerrainManager: %d/%d textures PBR chargées — repli procédural activé." % [loaded_count, TERRAIN_TEXTURE_PARAMS.size()])
 
 
 func apply_material_mode(mode: MineGenerationConfig.MaterialMode) -> void:
@@ -92,6 +148,11 @@ func reset_mine(new_seed: int = -1) -> void:
 	if is_instance_valid(_bedrock_floor):
 		_bedrock_floor.queue_free()
 		_bedrock_floor = null
+
+	if is_instance_valid(_cave_details):
+		_cave_details.call("clear_all")
+		_cave_details.queue_free()
+		_cave_details = null
 
 	_initialize_mine()
 	mine_reset.emit(config.world_seed)

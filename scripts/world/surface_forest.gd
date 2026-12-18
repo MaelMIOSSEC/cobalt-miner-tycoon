@@ -23,6 +23,7 @@ var _rock_meshes: Dictionary = {}    # RockType -> ArrayMesh
 var _bush_meshes: Dictionary = {}    # BushType -> ArrayMesh
 var _shared_trunk_shape: CapsuleShape3D
 var _shared_boulder_shape: BoxShape3D
+var _foliage_detail: SurfaceFoliageDetail
 
 
 func build_forest(terrain: TerrainManager) -> void:
@@ -31,6 +32,11 @@ func build_forest(terrain: TerrainManager) -> void:
 	_spawn_trees()
 	_spawn_decorative_boulders()
 	_spawn_bushes()
+
+	_foliage_detail = SurfaceFoliageDetail.new()
+	_foliage_detail.name = "SurfaceFoliageDetail"
+	add_child(_foliage_detail)
+	_foliage_detail.build_foliage(terrain)
 
 	if not _terrain.terrain_modified.is_connected(_on_terrain_modified):
 		_terrain.terrain_modified.connect(_on_terrain_modified)

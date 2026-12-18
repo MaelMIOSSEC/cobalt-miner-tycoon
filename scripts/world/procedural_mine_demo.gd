@@ -26,11 +26,16 @@ var _total_gangue: float = 0.0
 var _total_voxels: int = 0
 var _last_rebuild_ms: float = 0.0
 var _last_event_text: String = "Prêt — Clic gauche pour creuser ou [T] pour forer un puits de test"
+var _foliage_detail: SurfaceFoliageDetail
 
 
 func _ready() -> void:
 	_setup_floating_labels()
 	resource_spawner.setup(mine, camera)
+	_foliage_detail = SurfaceFoliageDetail.new()
+	_foliage_detail.name = "SurfaceFoliageDetail"
+	add_child(_foliage_detail)
+	_foliage_detail.build_foliage(mine)
 	mine.resources_extracted.connect(_on_resources_extracted)
 	mine.mine_reset.connect(_on_mine_reset)
 
@@ -209,6 +214,8 @@ func _on_mine_reset(new_seed: int) -> void:
 	_total_gangue = 0.0
 	_total_voxels = 0
 	resource_spawner.reset_resources()
+	if is_instance_valid(_foliage_detail):
+		_foliage_detail.build_foliage(mine)
 	_last_event_text = "Mine régénérée — Nouvelle seed : %d" % new_seed
 
 

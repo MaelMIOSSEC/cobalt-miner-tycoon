@@ -65,6 +65,7 @@ enum MaterialMode {
 @export_range(0.0, 1.0, 0.05) var cave_branch_chance: float = 0.65
 @export_range(0.0, 1.0, 0.05) var cave_wall_roughness: float = 0.35
 @export_range(1, 3, 1) var cave_stream_radius: int = 2
+@export var enable_cave_details: bool = true
 
 @export_group("Filons de Cobalt")
 @export var cobalt_min_depth_below_surface: float = 18.0
@@ -88,16 +89,16 @@ enum MaterialMode {
 @export var material_mode: MaterialMode = MaterialMode.SHADER
 @export var shader_path: String = "res://shaders/terrain_rock.gdshader"
 @export var tint_deposits_on_terrain: bool = false
-@export var color_grass_a: Color = Color(0.18, 0.26, 0.14, 1.0)
-@export var color_grass_b: Color = Color(0.27, 0.35, 0.18, 1.0)
-@export var color_dirt_a: Color = Color(0.32, 0.25, 0.19, 1.0)
-@export var color_dirt_b: Color = Color(0.24, 0.19, 0.14, 1.0)
-@export var color_limestone_a: Color = Color(0.45, 0.44, 0.41, 1.0)
-@export var color_limestone_b: Color = Color(0.36, 0.35, 0.33, 1.0)
-@export var color_slate_rock_a: Color = Color(0.175, 0.185, 0.21, 1.0)
-@export var color_slate_rock_b: Color = Color(0.118, 0.125, 0.141, 1.0)
-@export var color_deep_basalt_a: Color = Color(0.118, 0.125, 0.141, 1.0)
-@export var color_deep_basalt_b: Color = Color(0.082, 0.095, 0.128, 1.0)
+@export var color_grass_a: Color = Color(0.18, 0.30, 0.14, 1.0)
+@export var color_grass_b: Color = Color(0.32, 0.42, 0.18, 1.0)
+@export var color_dirt_a: Color = Color(0.38, 0.28, 0.19, 1.0)
+@export var color_dirt_b: Color = Color(0.26, 0.19, 0.13, 1.0)
+@export var color_limestone_a: Color = Color(0.55, 0.50, 0.42, 1.0)
+@export var color_limestone_b: Color = Color(0.42, 0.39, 0.34, 1.0)
+@export var color_slate_rock_a: Color = Color(0.21, 0.225, 0.255, 1.0)
+@export var color_slate_rock_b: Color = Color(0.135, 0.145, 0.168, 1.0)
+@export var color_deep_basalt_a: Color = Color(0.135, 0.15, 0.185, 1.0)
+@export var color_deep_basalt_b: Color = Color(0.088, 0.105, 0.145, 1.0)
 @export var color_bedrock: Color = Color(0.06, 0.065, 0.075, 1.0)
 @export var color_cobalt_vein: Color = Color(0.08, 0.58, 1.0, 1.0)
 @export var color_cobalt_core: Color = Color(0.24, 0.80, 1.0, 1.0)
