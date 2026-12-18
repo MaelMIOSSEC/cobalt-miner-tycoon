@@ -33,6 +33,12 @@ const DYNAMITE_PACK_COST: int = 45
 const MAX_DYNAMITE: int = 30
 
 const BACKPACK_CAPACITIES: Array[int] = [15, 25, 40, 60, 85, 120, 165, 220, 300]
+const WEAPON_IDS: Array[String] = ["knife", "sword", "pistol"]
+const WEAPON_RESOURCE_PATHS: Dictionary = {
+	"knife": "res://resources/weapons/knife.tres",
+	"sword": "res://resources/weapons/sword.tres",
+	"pistol": "res://resources/weapons/pistol.tres",
+}
 const CABIN_STASH_CAPACITY: int = 250
 const MAX_VITALITY: float = 100.0
 const MAX_WARMTH_BUFF_DURATION: float = 120.0
@@ -46,6 +52,11 @@ var cabin_stash_ores: Dictionary = {}
 var robot_total_earnings: int = 0
 var vitality: float = MAX_VITALITY
 var warmth_buff_remaining: float = 0.0
+
+var _weapon_catalog: Dictionary = {} # weapon_id -> WeaponData
+var owned_weapons: Array[String] = ["knife", "sword", "pistol"]
+var selected_weapon_id: String = "knife"
+var is_weapon_drawn: bool = false
 
 var tool_tier: int = 1 # Palier max débloqué : 1=Pelle, 2=Pioche, 3=Marteau-piqueur, 4=Foreuse laser
 var equipped_tool_tier: int = 1 # Outil actuellement équipé en main (1 .. tool_tier)
@@ -81,6 +92,7 @@ var total_upgrades_bought: int = 0
 
 
 func _ready() -> void:
+	_load_weapon_catalog()
 	_reset_backpack_dict()
 	_reset_stash_dict()
 	_reset_stats_ores_dict()
@@ -88,6 +100,16 @@ func _ready() -> void:
 	torches = get_max_torches()
 	vitality = MAX_VITALITY
 	warmth_buff_remaining = 0.0
+
+
+func _load_weapon_catalog() -> void:
+	_weapon_catalog.clear()
+	for wid: String in WEAPON_IDS:
+		var path: String = String(WEAPON_RESOURCE_PATHS.get(wid, ""))
+		if not path.is_empty() and ResourceLoader.exists(path):
+			var res: Resource = ResourceLoader.load(path)
+			if res is WeaponData:
+				_weapon_catalog[wid] = res as WeaponData
 
 
 func _reset_backpack_dict() -> void:
@@ -631,6 +653,9 @@ func upgrade_tool(tier: int) -> Dictionary:
 	tool_tier = maxi(tool_tier, tier)
 	equipped_tool_tier = tier
 	dig_power_level = next_lv
+	if is_weapon_drawn:
+		is_weapon_drawn = false
+		EventBus.weapon_state_changed.emit(null, false)
 	total_upgrades_bought += 1
 	equipment_changed.emit()
 	stats_changed.emit()
@@ -645,12 +670,131 @@ func upgrade_tool(tier: int) -> Dictionary:
 func select_equipped_tool(tier: int) -> bool:
 	if not is_tool_unlocked(tier):
 		return false
-	if equipped_tool_tier == tier:
+	var was_weapon_drawn: bool = is_weapon_drawn
+	if was_weapon_drawn:
+		is_weapon_drawn = false
+		EventBus.weapon_state_changed.emit(null, false)
+	if equipped_tool_tier == tier and not was_weapon_drawn:
 		return true
 	equipped_tool_tier = tier
 	dig_power_level = get_tool_level(tier)
 	equipment_changed.emit()
 	return true
+
+
+# --- Armes illégales (dégainer / rengainer / achat / confiscation) ---
+func get_all_weapon_ids() -> Array[String]:
+	return WEAPON_IDS
+
+
+func get_weapon_data(weapon_id: String) -> WeaponData:
+	if _weapon_catalog.has(weapon_id):
+		return _weapon_catalog[weapon_id] as WeaponData
+	return null
+
+
+func has_weapon(weapon_id: String) -> bool:
+	return owned_weapons.has(weapon_id) and _weapon_catalog.has(weapon_id)
+
+
+func get_active_weapon_data() -> WeaponData:
+	if not is_weapon_drawn or not has_weapon(selected_weapon_id):
+		return null
+	return get_weapon_data(selected_weapon_id)
+
+
+func has_illegal_weapon_visible() -> bool:
+	var w: WeaponData = get_active_weapon_data()
+	return w != null and w.is_illegal
+
+
+func equip_weapon(weapon_id: String) -> bool:
+	if not has_weapon(weapon_id):
+		var wd: WeaponData = get_weapon_data(weapon_id)
+		var w_label: String = wd.display_name if wd != null else weapon_id
+		EventBus.combat_feedback.emit("%s non possédé — Rachetez-le à l'Établi [TAB]." % w_label, true)
+		return false
+	selected_weapon_id = weapon_id
+	is_weapon_drawn = true
+	var active_w: WeaponData = get_active_weapon_data()
+	EventBus.weapon_state_changed.emit(active_w, true)
+	equipment_changed.emit()
+	if active_w != null:
+		EventBus.combat_feedback.emit("%s en main (ILLÉGAL face aux gardes — [H] pour rengainer)." % active_w.display_name, true)
+	return true
+
+
+func holster_weapon() -> void:
+	if not is_weapon_drawn:
+		return
+	is_weapon_drawn = false
+	EventBus.weapon_state_changed.emit(null, false)
+	equipment_changed.emit()
+	EventBus.combat_feedback.emit("Arme rengainée — Vous ne risquez plus l'arrestation.", false)
+
+
+func toggle_weapon_holster() -> bool:
+	if is_weapon_drawn:
+		holster_weapon()
+		return true
+	if owned_weapons.is_empty():
+		EventBus.combat_feedback.emit("Aucune arme possédée — Rachetez-en à l'Établi [TAB].", true)
+		return false
+	if not has_weapon(selected_weapon_id):
+		selected_weapon_id = owned_weapons[0]
+	return equip_weapon(selected_weapon_id)
+
+
+func cycle_weapon() -> bool:
+	if owned_weapons.is_empty():
+		EventBus.combat_feedback.emit("Aucune arme possédée — Rachetez-en à l'Établi [TAB].", true)
+		return false
+	if not is_weapon_drawn:
+		if not has_weapon(selected_weapon_id):
+			selected_weapon_id = owned_weapons[0]
+		return equip_weapon(selected_weapon_id)
+	var cur_idx: int = owned_weapons.find(selected_weapon_id)
+	var next_idx: int = (cur_idx + 1) % owned_weapons.size()
+	return equip_weapon(owned_weapons[next_idx])
+
+
+func buy_weapon(weapon_id: String) -> Dictionary:
+	var wd: WeaponData = get_weapon_data(weapon_id)
+	if wd == null:
+		return {"ok": false, "message": "Arme inconnue."}
+	if has_weapon(weapon_id):
+		return {"ok": false, "message": "%s déjà en votre possession." % wd.display_name}
+	if not spend_money(wd.cost):
+		return {"ok": false, "message": "Fonds insuffisants (%s requis)." % UIStyle.format_money(wd.cost)}
+	owned_weapons.append(weapon_id)
+	selected_weapon_id = weapon_id
+	total_upgrades_bought += 1
+	equipment_changed.emit()
+	stats_changed.emit()
+	return {"ok": true, "message": "%s acquis ! Appuyez sur [H] pour dégainer (attention aux gardes)." % wd.display_name}
+
+
+func confiscate_player_stuff() -> Dictionary:
+	var lost_ores_value: int = get_backpack_total_value()
+	var lost_weapons: int = owned_weapons.size()
+	if lost_ores_value > 0:
+		_reset_backpack_dict()
+		_emit_backpack_changed()
+	owned_weapons.clear()
+	selected_weapon_id = ""
+	is_weapon_drawn = false
+	EventBus.weapon_state_changed.emit(null, false)
+	equipment_changed.emit()
+	stats_changed.emit()
+	return {
+		"lost_ores_value": lost_ores_value,
+		"lost_weapons": lost_weapons,
+	}
+
+
+func get_tool_melee_damage() -> float:
+	var lv: int = maxi(1, get_tool_level(equipped_tool_tier))
+	return 10.0 + float(equipped_tool_tier) * 4.0 + float(lv - 1) * 2.5
 
 
 func get_tool_name() -> String:
@@ -926,6 +1070,9 @@ func reset_for_new_game() -> void:
 	tool_tier = 1
 	equipped_tool_tier = 1
 	tool_levels = {1: 1, 2: 0, 3: 0, 4: 0}
+	owned_weapons = ["knife", "sword", "pistol"]
+	selected_weapon_id = "knife"
+	is_weapon_drawn = false
 	dig_power_level = 1
 	backpack_level = 1
 	jetpack_level = 1
@@ -963,5 +1110,6 @@ func reset_for_new_game() -> void:
 	dynamite_changed.emit(dynamite_count)
 	robots_changed.emit(robot_count, MAX_ROBOTS, robot_total_earnings)
 	_emit_automation_changed()
+	EventBus.weapon_state_changed.emit(null, false)
 	equipment_changed.emit()
 	stats_changed.emit()

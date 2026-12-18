@@ -1,0 +1,53 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/watchtower.gd" id="1_watchtower"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_tower_base"]
+size = Vector3(2.8, 9.6, 2.8)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_light_cone"]
+top_radius = 0.28
+bottom_radius = 10.2
+height = 30.0
+radial_segments = 12
+rings = 1
+
+[node name="Watchtower" type="Node3D"]
+script = ExtResource("1_watchtower")
+
+[node name="BaseCollision" type="StaticBody3D" parent="."]
+collision_layer = 2
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BaseCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+shape = SubResource("BoxShape3D_tower_base")
+
+[node name="VisualPlaceholder" type="Node3D" parent="."]
+
+[node name="GuardPlaceholder" type="Node3D" parent="VisualPlaceholder"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.65, 0)
+visible = false
+
+[node name="SearchlightPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.2, 0)
+
+[node name="SpotLight3D" type="SpotLight3D" parent="SearchlightPivot"]
+visible = false
+light_color = Color(1, 0.92, 0.74, 1)
+light_energy = 10.0
+shadow_enabled = false
+spot_range = 42.0
+spot_attenuation = 0.7
+spot_angle = 20.0
+
+[node name="LightCone" type="MeshInstance3D" parent="SearchlightPivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -15)
+visible = false
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_light_cone")
+
+[node name="LosRayCast" type="RayCast3D" parent="SearchlightPivot"]
+enabled = false
+target_position = Vector3(0, 0, -40)
+collision_mask = 3

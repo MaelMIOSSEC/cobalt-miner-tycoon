@@ -28,6 +28,7 @@ var _bag_fill_pill_label: Label
 
 var _tool_rows: Array[Dictionary] = []
 var _equip_cards: Dictionary = {}
+var _weapon_cards: Dictionary = {}
 var _machine_cards: Dictionary = {}
 var _automation_summary_label: Label
 
@@ -393,6 +394,22 @@ func _build_tools_page(parent: PanelContainer) -> void:
 	_add_equip_card(eq_grid, "jetpack", UIPalette.COBALT_ELECTRIC, "cobalt", _on_buy_jetpack)
 	_add_equip_card(eq_grid, "lighting", UIPalette.GOLD, "primary", _on_buy_lighting)
 
+	var weap_header: Label = Label.new()
+	weap_header.text = "ARMEMENT CLANDESTIN (ILLÉGAL — RACHAT APRÈS CONFISCATION)"
+	weap_header.add_theme_font_size_override("font_size", 11)
+	weap_header.add_theme_color_override("font_color", UIPalette.URGENT_PINK)
+	list_vb.add_child(weap_header)
+
+	var weap_grid: HBoxContainer = HBoxContainer.new()
+	weap_grid.add_theme_constant_override("separation", 10)
+	list_vb.add_child(weap_grid)
+
+	for wid: String in GameState.get_all_weapon_ids():
+		var captured_id: String = wid
+		var wd: WeaponData = GameState.get_weapon_data(wid)
+		var accent: Color = wd.accent_color if wd != null else UIPalette.URGENT
+		_add_weapon_card(weap_grid, wid, accent, func() -> void: _on_weapon_card_pressed(captured_id))
+
 
 func _add_tool_row(parent: VBoxContainer, td: Dictionary) -> void:
 	var tier_id: int = int(td["tier"])
@@ -516,6 +533,44 @@ func _add_equip_card(parent: HBoxContainer, key: String, accent: Color, btn_vari
 	vb.add_child(btn)
 
 	_equip_cards[key] = {
+		"title": title_lbl,
+		"desc": desc_lbl,
+		"button": btn,
+	}
+
+
+func _add_weapon_card(parent: HBoxContainer, weapon_id: String, accent: Color, callback: Callable) -> void:
+	var card: PanelContainer = PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", UIStyle.make_card_box(accent, UIPalette.SLATE_ROW))
+	parent.add_child(card)
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	card.add_child(vb)
+
+	var title_lbl: Label = Label.new()
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	vb.add_child(title_lbl)
+
+	var desc_lbl: Label = Label.new()
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc_lbl.add_theme_font_size_override("font_size", 10)
+	desc_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	vb.add_child(desc_lbl)
+
+	var btn: Button = Button.new()
+	btn.custom_minimum_size = Vector2(0.0, 30.0)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.add_theme_font_size_override("font_size", 11)
+	UIStyle.apply_button_variant(btn, "danger")
+	btn.pressed.connect(callback)
+	vb.add_child(btn)
+
+	_weapon_cards[weapon_id] = {
 		"title": title_lbl,
 		"desc": desc_lbl,
 		"button": btn,
@@ -1007,6 +1062,26 @@ func _refresh_tools_and_equipment() -> void:
 		(c_light["desc"] as Label).text = "Portée %.0f → %.0f m • %d torches max." % [GameState.get_headlamp_range(), GameState.get_headlamp_range_for_level(nl), GameState.get_max_torches_for_level(nl)]
 		_set_card_button(c_light["button"] as Button, GameState.get_lighting_upgrade_cost(), false)
 
+	var slot_keys: Dictionary = {"knife": "[7]", "sword": "[8]", "pistol": "[9]"}
+	for wid: String in _weapon_cards.keys():
+		var w_card: Dictionary = _weapon_cards[wid]
+		var wd: WeaponData = GameState.get_weapon_data(wid)
+		if wd == null:
+			continue
+		var w_type_txt: String = "Distance" if wd.weapon_type == WeaponData.WeaponType.RANGED else "Mêlée"
+		var w_btn: Button = w_card["button"] as Button
+		(w_card["title"] as Label).text = "%s %s" % [wd.display_name, String(slot_keys.get(wid, ""))]
+		(w_card["desc"] as Label).text = "%s • %.0f dég. • Portée %.1f m" % [w_type_txt, wd.damage, wd.attack_range]
+		if GameState.has_weapon(wid):
+			UIStyle.apply_button_variant(w_btn, "max_badge")
+			var active_w: WeaponData = GameState.get_active_weapon_data()
+			w_btn.text = "EN MAIN ✓" if (active_w != null and active_w.weapon_id == wid) else "POSSÉDÉ ✓"
+			w_btn.disabled = true
+		else:
+			UIStyle.apply_button_variant(w_btn, "danger")
+			w_btn.text = "Racheter (%s)" % UIStyle.format_money(wd.cost)
+			w_btn.disabled = GameState.money < wd.cost
+
 
 func _refresh_machines() -> void:
 	var active_total: int = GameState.robot_count + GameState.drills_placed
@@ -1091,6 +1166,13 @@ func _set_card_button(btn: Button, cost: int, is_maxed: bool) -> void:
 # ==============================================================================
 func _on_tool_row_pressed(tier_id: int) -> void:
 	var res: Dictionary = GameState.upgrade_tool(tier_id)
+	var ok: bool = bool(res["ok"])
+	_emit_shop_feedback(String(res["message"]), not ok)
+	refresh()
+
+
+func _on_weapon_card_pressed(weapon_id: String) -> void:
+	var res: Dictionary = GameState.buy_weapon(weapon_id)
 	var ok: bool = bool(res["ok"])
 	_emit_shop_feedback(String(res["message"]), not ok)
 	refresh()

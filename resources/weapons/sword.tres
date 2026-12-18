@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon_data"]
+
+[resource]
+script = ExtResource("1_weapon_data")
+weapon_id = "sword"
+display_name = "Épée"
+weapon_type = 0
+damage = 44.0
+attack_range = 3.7
+attack_cooldown = 0.58
+cost = 450
+is_illegal = true
+description = "Lame lourde de mêlée à bonne allonge (Illégal face aux gardes)."
+accent_color = Color(0.2196, 0.7412, 0.9725, 1)
+model_path = "res://assets/models/weapons/sword.glb"
