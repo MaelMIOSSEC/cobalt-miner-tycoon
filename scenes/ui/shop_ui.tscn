@@ -23,155 +23,18 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.055, 0.048, 0.044, 0.76)
+color = Color(0.0549, 0.0627, 0.0784, 0.84)
 
-[node name="CenterContainer" type="CenterContainer" parent="Root"]
+[node name="MainPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchor_left = 0.03
+anchor_top = 0.04
+anchor_right = 0.97
+anchor_bottom = 0.96
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="MainPanel" type="PanelContainer" parent="Root/CenterContainer"]
-custom_minimum_size = Vector2(960, 580)
+[node name="ShellVBox" type="VBoxContainer" parent="Root/MainPanel"]
 layout_mode = 2
-
-[node name="Margin" type="MarginContainer" parent="Root/CenterContainer/MainPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 18
-
-[node name="MainVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Header" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="TitleVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 2
-
-[node name="Eyebrow" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "SAS DE LIVRAISON DES GEÔLIERS  •  SECTEUR COBALT-07"
-
-[node name="TitleLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/TitleVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "TRÉMIE BLINDÉE — NÉGOCE & ÉQUIPEMENT"
-
-[node name="MoneyPill" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
-layout_mode = 2
-size_flags_vertical = 4
-
-[node name="MoneyLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header/MoneyPill"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "Solde : $0"
-
-[node name="CloseButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Header"]
-custom_minimum_size = Vector2(134, 40)
-layout_mode = 2
-size_flags_vertical = 4
-text = "Fermer [Échap]"
-
-[node name="Divider" type="HSeparator" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
-layout_mode = 2
-
-[node name="Body" type="HBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 18
-
-[node name="SellPanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body"]
-custom_minimum_size = Vector2(345, 0)
-layout_mode = 2
-
-[node name="SellMargin" type="MarginContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
-
-[node name="SellVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "VENTE DES MINERAIS"
-
-[node name="BagWeightLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Sac à dos : 0 / 15 poids"
-
-[node name="BagBar" type="ProgressBar" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-custom_minimum_size = Vector2(0, 14)
-layout_mode = 2
-max_value = 15.0
-show_percentage = false
-
-[node name="OreListVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 7
-
-[node name="DroneReserveCard" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-layout_mode = 2
-
-[node name="DroneReserveLabel" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox/DroneReserveCard"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Robots IA : 0 / 4 ($0)  |  Foreuses : 0 / 3 ($0)"
-autowrap_mode = 3
-
-[node name="SellAllButton" type="Button" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-custom_minimum_size = Vector2(0, 50)
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Rien à vendre"
-
-[node name="ServiceHint" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/SellPanel/SellMargin/SellVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Carburant jetpack et torches rechargés gratuitement en surface."
-autowrap_mode = 3
-
-[node name="UpgradePanel" type="PanelContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="UpgradeMargin" type="MarginContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
-
-[node name="UpgradeVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="SectionTitle" type="Label" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "ATELIER & AMÉLIORATIONS"
-
-[node name="Scroll" type="ScrollContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="UpgradesVBox" type="VBoxContainer" parent="Root/CenterContainer/MainPanel/Margin/MainVBox/Body/UpgradePanel/UpgradeMargin/UpgradeVBox/Scroll"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 0

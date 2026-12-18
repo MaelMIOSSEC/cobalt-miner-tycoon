@@ -1,15 +1,20 @@
 class_name ToolTierData
 extends RefCounted
 
-## Définitions des 4 paliers d'outils principaux :
-## Pelle -> Pioche -> Marteau-piqueur -> Foreuse laser.
+## Définitions des 4 paliers d'outils principaux, chacun évolutif sur 3 niveaux d'alliage
+## (Niv. 1 Fer -> Niv. 2 Titane -> Niv. 3 Cobalt) :
+## 1. Pelle -> 2. Pioche -> 3. Marteau-piqueur -> 4. Foreuse laser.
 
 const MAX_TIER: int = 4
+const MAX_TOOL_LEVEL: int = 3
+
+const ALLOY_NAMES: Array[String] = ["Fer", "Titane", "Cobalt"]
 
 const TIERS: Dictionary = {
 	1: {
 		"name": "Pelle",
 		"cost": 0,
+		"level_costs": [0, 80, 260],
 		"hardness": 1,
 		"radius_bonus": 0.0,
 		"strength_bonus": 0.0,
@@ -18,7 +23,8 @@ const TIERS: Dictionary = {
 	},
 	2: {
 		"name": "Pioche",
-		"cost": 120,
+		"cost": 180,
+		"level_costs": [180, 520, 1400],
 		"hardness": 2,
 		"radius_bonus": 0.25,
 		"strength_bonus": 1.4,
@@ -27,7 +33,8 @@ const TIERS: Dictionary = {
 	},
 	3: {
 		"name": "Marteau-piqueur",
-		"cost": 650,
+		"cost": 950,
+		"level_costs": [950, 2400, 5200],
 		"hardness": 3,
 		"radius_bonus": 0.55,
 		"strength_bonus": 3.1,
@@ -36,7 +43,8 @@ const TIERS: Dictionary = {
 	},
 	4: {
 		"name": "Foreuse laser",
-		"cost": 2600,
+		"cost": 3600,
+		"level_costs": [3600, 8800, 19500],
 		"hardness": 4,
 		"radius_bonus": 0.95,
 		"strength_bonus": 5.4,
@@ -57,6 +65,18 @@ static func get_tier_name(tier: int) -> String:
 
 static func get_tier_cost(tier: int) -> int:
 	return int(get_tier_info(tier)["cost"])
+
+
+static func get_level_cost(tier: int, target_level: int) -> int:
+	var info: Dictionary = get_tier_info(tier)
+	var costs: Array = info["level_costs"] as Array
+	var idx: int = clampi(target_level - 1, 0, costs.size() - 1)
+	return int(costs[idx])
+
+
+static func get_alloy_name(level: int) -> String:
+	var idx: int = clampi(level - 1, 0, ALLOY_NAMES.size() - 1)
+	return ALLOY_NAMES[idx]
 
 
 static func get_tier_description(tier: int) -> String:

@@ -35,7 +35,9 @@ var money: int = 100000
 var backpack_ores: Dictionary = {}
 var robot_total_earnings: int = 0
 
-var tool_tier: int = 1 # 1=Pelle, 2=Pioche, 3=Marteau-piqueur, 4=Foreuse laser
+var tool_tier: int = 1 # Palier max débloqué : 1=Pelle, 2=Pioche, 3=Marteau-piqueur, 4=Foreuse laser
+var equipped_tool_tier: int = 1 # Outil actuellement équipé en main (1 .. tool_tier)
+var tool_levels: Dictionary = {1: 1, 2: 0, 3: 0, 4: 0} # Niveau d'alliage par outil : 0=verrouillé, 1=Fer, 2=Titane, 3=Cobalt
 var dig_power_level: int = 1
 var backpack_level: int = 1
 var jetpack_level: int = 1
@@ -423,25 +425,95 @@ func _emit_backpack_changed() -> void:
 	backpack_changed.emit(get_backpack_used_weight(), get_backpack_capacity(), get_backpack_total_value())
 
 
-# --- Outil de minage ---
+# --- Outil de minage (progression indépendante 3 niveaux par outil) ---
+func get_tool_level(tier: int) -> int:
+	return int(tool_levels.get(tier, 0))
+
+
+func is_tool_unlocked(tier: int) -> bool:
+	return get_tool_level(tier) >= 1
+
+
+func is_tool_maxed(tier: int) -> bool:
+	return get_tool_level(tier) >= ToolTierData.MAX_TOOL_LEVEL
+
+
+func can_unlock_tool(tier: int) -> bool:
+	if tier < 1 or tier > ToolTierData.MAX_TIER:
+		return false
+	if is_tool_unlocked(tier):
+		return true
+	return tier == 1 or is_tool_unlocked(tier - 1)
+
+
+func get_tool_next_level_cost(tier: int) -> int:
+	var cur_lv: int = get_tool_level(tier)
+	if cur_lv >= ToolTierData.MAX_TOOL_LEVEL:
+		return 0
+	return ToolTierData.get_level_cost(tier, cur_lv + 1)
+
+
+func upgrade_tool(tier: int) -> Dictionary:
+	if tier < 1 or tier > ToolTierData.MAX_TIER:
+		return {"ok": false, "message": "Outil invalide."}
+	var cur_lv: int = get_tool_level(tier)
+	if cur_lv >= ToolTierData.MAX_TOOL_LEVEL:
+		return {"ok": false, "message": "%s déjà au niveau maximum (3/3)." % ToolTierData.get_tier_name(tier)}
+	if cur_lv == 0 and not can_unlock_tool(tier):
+		return {"ok": false, "message": "Débloquez d'abord %s." % ToolTierData.get_tier_name(tier - 1)}
+
+	var next_lv: int = cur_lv + 1
+	var cost: int = ToolTierData.get_level_cost(tier, next_lv)
+	if not spend_money(cost):
+		return {"ok": false, "message": "Fonds insuffisants (%s requis)." % UIStyle.format_money(cost)}
+
+	tool_levels[tier] = next_lv
+	tool_tier = maxi(tool_tier, tier)
+	equipped_tool_tier = tier
+	dig_power_level = next_lv
+	total_upgrades_bought += 1
+	equipment_changed.emit()
+	stats_changed.emit()
+
+	var t_name: String = ToolTierData.get_tier_name(tier)
+	var alloy: String = ToolTierData.get_alloy_name(next_lv)
+	if next_lv == 1:
+		return {"ok": true, "message": "Nouvel outil forgé : %s (Niv. 1 • %s) !" % [t_name, alloy]}
+	return {"ok": true, "message": "%s amélioré au Niv. %d (%s) !" % [t_name, next_lv, alloy]}
+
+
+func select_equipped_tool(tier: int) -> bool:
+	if not is_tool_unlocked(tier):
+		return false
+	if equipped_tool_tier == tier:
+		return true
+	equipped_tool_tier = tier
+	dig_power_level = get_tool_level(tier)
+	equipment_changed.emit()
+	return true
+
+
 func get_tool_name() -> String:
-	return ToolTierData.get_tier_name(tool_tier)
+	return ToolTierData.get_tier_name(equipped_tool_tier)
 
 
 func get_dig_radius() -> float:
-	var info: Dictionary = ToolTierData.get_tier_info(tool_tier)
-	return GameConfig.BASE_DIG_RADIUS + float(info["radius_bonus"]) + float(dig_power_level - 1) * 0.13
+	var info: Dictionary = ToolTierData.get_tier_info(equipped_tool_tier)
+	var lv: int = maxi(1, get_tool_level(equipped_tool_tier))
+	return GameConfig.BASE_DIG_RADIUS + float(info["radius_bonus"]) + float(lv - 1) * 0.24
 
 
 func get_dig_strength() -> float:
-	var info: Dictionary = ToolTierData.get_tier_info(tool_tier)
-	return GameConfig.BASE_DIG_STRENGTH + float(info["strength_bonus"]) + float(dig_power_level - 1) * 0.72
+	var info: Dictionary = ToolTierData.get_tier_info(equipped_tool_tier)
+	var lv: int = maxi(1, get_tool_level(equipped_tool_tier))
+	return GameConfig.BASE_DIG_STRENGTH + float(info["strength_bonus"]) + float(lv - 1) * 1.15
 
 
 func get_dig_interval() -> float:
-	var info: Dictionary = ToolTierData.get_tier_info(tool_tier)
+	var info: Dictionary = ToolTierData.get_tier_info(equipped_tool_tier)
+	var lv: int = maxi(1, get_tool_level(equipped_tool_tier))
 	var base: float = GameConfig.BASE_DIG_INTERVAL * float(info["interval_mult"])
-	return maxf(0.032, base - float(dig_power_level - 1) * 0.004)
+	return maxf(0.032, base - float(lv - 1) * 0.008)
 
 
 # --- Jetpack ---
@@ -572,6 +644,7 @@ func buy_next_tool_tier() -> bool:
 	if not spend_money(cost):
 		return false
 	tool_tier += 1
+	equipped_tool_tier = tool_tier
 	total_upgrades_bought += 1
 	equipment_changed.emit()
 	stats_changed.emit()
@@ -687,6 +760,8 @@ func reset_for_new_game() -> void:
 	automation_total_earnings = 0
 
 	tool_tier = 1
+	equipped_tool_tier = 1
+	tool_levels = {1: 1, 2: 0, 3: 0, 4: 0}
 	dig_power_level = 1
 	backpack_level = 1
 	jetpack_level = 1

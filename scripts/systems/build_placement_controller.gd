@@ -65,13 +65,24 @@ func get_selected_piece() -> int:
 	return _selected_piece
 
 
+func has_stock_for_piece(piece: int) -> bool:
+	if piece == 0:
+		return GameState.drill_inventory > 0
+	if piece >= 1 and piece <= 5:
+		return GameState.conveyor_inventory > 0
+	return false
+
+
 func toggle_build_mode() -> void:
 	if _is_active:
 		exit_build_mode()
 	else:
-		# Sélectionne automatiquement une pièce disponible en stock si possible
-		var initial: int = 0 if GameState.drill_inventory > 0 else 1
-		select_piece(initial)
+		if GameState.drill_inventory > 0:
+			select_piece(0)
+		elif GameState.conveyor_inventory > 0:
+			select_piece(1)
+		else:
+			build_feedback.emit("Aucun équipement en stock (achetez une Foreuse ou des Tapis à l'Établi [TAB]).", true)
 
 
 func exit_build_mode() -> void:
@@ -83,11 +94,15 @@ func exit_build_mode() -> void:
 	build_mode_changed.emit(false, -1)
 
 
-func select_piece(piece: int) -> void:
+func select_piece(piece: int) -> bool:
+	var clamped: int = clampi(piece, 0, 5)
+	if not has_stock_for_piece(clamped):
+		return false
 	_is_active = true
-	_selected_piece = clampi(piece, 0, 5)
+	_selected_piece = clamped
 	_rebuild_ghost_mesh()
 	build_mode_changed.emit(true, _selected_piece)
+	return true
 
 
 func rotate_preview(step: int = 1) -> void:
@@ -111,6 +126,15 @@ func try_place_current() -> void:
 	else:
 		var conv_type: int = int(AUTOMATION_CONFIG.call("piece_to_conveyor_type", _selected_piece))
 		_automation_mgr.call("spawn_conveyor", conv_type, _target_pos, _target_yaw)
+
+	# Si le stock de la pièce sélectionnée est épuisé, bascule vers un autre stock ou quitte le mode construction
+	if not has_stock_for_piece(_selected_piece):
+		if GameState.drill_inventory > 0:
+			select_piece(0)
+		elif GameState.conveyor_inventory > 0:
+			select_piece(1)
+		else:
+			exit_build_mode()
 
 
 func try_dismantle_or_cancel(cancel_if_none: bool = false) -> void:
