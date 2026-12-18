@@ -144,7 +144,7 @@ func _populate_chunk(coord: Vector3i) -> void:
 			continue
 		if pos.y <= bedrock_y + 1.2:
 			continue
-		if _terrain.generator.is_chute_protected(pos):
+		if _terrain.generator.is_protected_zone(pos):
 			continue
 
 		var surface_y: float = _terrain.get_surface_height(pos.x, pos.z)
@@ -191,7 +191,7 @@ func _populate_chunk(coord: Vector3i) -> void:
 				continue
 			if cpos.y <= bedrock_y + 2.0:
 				continue
-			if _terrain.generator.is_chute_protected(cpos):
+			if _terrain.generator.is_protected_zone(cpos):
 				continue
 			var sy: float = _terrain.get_surface_height(cpos.x, cpos.z)
 			if cpos.y > sy - 4.2:
@@ -244,7 +244,7 @@ func _spawn_cave_wall_ores(
 			continue
 		if candidate.y <= bedrock_y + 1.5:
 			continue
-		if _terrain.generator.is_chute_protected(candidate):
+		if _terrain.generator.is_protected_zone(candidate):
 			continue
 
 		var d0: float = _terrain.get_density_at(candidate)
@@ -306,7 +306,7 @@ func _snap_to_cave_wall(start_pos: Vector3, limit: float, bedrock_y: float) -> D
 		return {"valid": false}
 	if absf(cur.x) > limit or absf(cur.z) > limit:
 		return {"valid": false}
-	if cur.y <= bedrock_y + 1.4 or _terrain.generator.is_chute_protected(cur):
+	if cur.y <= bedrock_y + 1.4 or _terrain.generator.is_protected_zone(cur):
 		return {"valid": false}
 
 	var surface_y: float = _terrain.get_surface_height(cur.x, cur.z)

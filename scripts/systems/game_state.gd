@@ -14,6 +14,9 @@ signal robots_changed(active_count: int, max_count: int, total_earnings: int)
 signal robot_sale_credited(robot_id: int, items_sold: int, earned_value: int)
 signal automation_changed(drills_placed: int, drills_stock: int, max_drills: int, conveyors_placed: int, conveyors_stock: int, total_earnings: int)
 signal automation_sale_credited(ore_type: int, earned_value: int)
+signal stash_changed(used_weight: int, capacity: int, total_value: int)
+signal vitality_changed(current: float, maximum: float)
+signal warmth_buff_changed(remaining_seconds: float, max_seconds: float)
 signal equipment_changed
 signal stats_changed
 
@@ -30,10 +33,19 @@ const DYNAMITE_PACK_COST: int = 45
 const MAX_DYNAMITE: int = 30
 
 const BACKPACK_CAPACITIES: Array[int] = [15, 25, 40, 60, 85, 120, 165, 220, 300]
+const CABIN_STASH_CAPACITY: int = 250
+const MAX_VITALITY: float = 100.0
+const MAX_WARMTH_BUFF_DURATION: float = 120.0
+const REST_SPEED_BONUS: float = 0.15
+const REST_DIG_BONUS: float = 0.15
+const REST_FUEL_DISCOUNT: float = 0.20
 
 var money: int = 100000
 var backpack_ores: Dictionary = {}
+var cabin_stash_ores: Dictionary = {}
 var robot_total_earnings: int = 0
+var vitality: float = MAX_VITALITY
+var warmth_buff_remaining: float = 0.0
 
 var tool_tier: int = 1 # Palier max débloqué : 1=Pelle, 2=Pioche, 3=Marteau-piqueur, 4=Foreuse laser
 var equipped_tool_tier: int = 1 # Outil actuellement équipé en main (1 .. tool_tier)
@@ -70,15 +82,24 @@ var total_upgrades_bought: int = 0
 
 func _ready() -> void:
 	_reset_backpack_dict()
+	_reset_stash_dict()
 	_reset_stats_ores_dict()
 	fuel = get_max_fuel()
 	torches = get_max_torches()
+	vitality = MAX_VITALITY
+	warmth_buff_remaining = 0.0
 
 
 func _reset_backpack_dict() -> void:
 	backpack_ores.clear()
 	for ore_type: int in OreData.ALL_TYPES:
 		backpack_ores[ore_type] = 0
+
+
+func _reset_stash_dict() -> void:
+	cabin_stash_ores.clear()
+	for ore_type: int in OreData.ALL_TYPES:
+		cabin_stash_ores[ore_type] = 0
 
 
 func _reset_stats_ores_dict() -> void:
@@ -209,6 +230,145 @@ func sell_all_backpack() -> int:
 	_emit_backpack_changed()
 	add_money(bag_val)
 	return bag_val
+
+
+# --- Coffre de stockage tampon de la Cabane (Safe Zone) ---
+func get_stash_ore_count(ore_type: int) -> int:
+	return int(cabin_stash_ores.get(ore_type, 0))
+
+
+func get_stash_used_weight() -> int:
+	var total: int = 0
+	for ore_type: int in OreData.ALL_TYPES:
+		total += get_stash_ore_count(ore_type) * OreData.get_weight(ore_type)
+	return total
+
+
+func get_stash_free_weight() -> int:
+	return maxi(0, CABIN_STASH_CAPACITY - get_stash_used_weight())
+
+
+func get_stash_total_value() -> int:
+	var total: int = 0
+	for ore_type: int in OreData.ALL_TYPES:
+		total += get_stash_ore_count(ore_type) * OreData.get_value(ore_type)
+	return total
+
+
+func deposit_backpack_to_stash() -> Dictionary:
+	# Transfère en priorité les minerais les plus précieux du sac vers le coffre sécurisé
+	var ordered: Array[int] = [
+		OreData.OreType.DIAMOND,
+		OreData.OreType.COBALT,
+		OreData.OreType.GOLD,
+		OreData.OreType.IRON,
+	]
+	var moved_count: int = 0
+	var moved_weight: int = 0
+	var moved_value: int = 0
+	for ore_type: int in ordered:
+		var have: int = get_ore_count(ore_type)
+		if have <= 0:
+			continue
+		var unit_w: int = maxi(1, OreData.get_weight(ore_type))
+		var can_move: int = mini(have, int(floor(float(get_stash_free_weight()) / float(unit_w))))
+		if can_move <= 0:
+			continue
+		backpack_ores[ore_type] = have - can_move
+		cabin_stash_ores[ore_type] = get_stash_ore_count(ore_type) + can_move
+		moved_count += can_move
+		moved_weight += can_move * unit_w
+		moved_value += can_move * OreData.get_value(ore_type)
+
+	if moved_count > 0:
+		_emit_backpack_changed()
+		stash_changed.emit(get_stash_used_weight(), CABIN_STASH_CAPACITY, get_stash_total_value())
+	return {
+		"moved_count": moved_count,
+		"moved_weight": moved_weight,
+		"moved_value": moved_value,
+	}
+
+
+func withdraw_stash_to_backpack() -> Dictionary:
+	# Récupère en priorité les minerais les plus précieux du coffre vers le sac à dos
+	var ordered: Array[int] = [
+		OreData.OreType.DIAMOND,
+		OreData.OreType.COBALT,
+		OreData.OreType.GOLD,
+		OreData.OreType.IRON,
+	]
+	var moved_count: int = 0
+	var moved_weight: int = 0
+	var moved_value: int = 0
+	for ore_type: int in ordered:
+		var have: int = get_stash_ore_count(ore_type)
+		if have <= 0:
+			continue
+		var unit_w: int = maxi(1, OreData.get_weight(ore_type))
+		var can_move: int = mini(have, int(floor(float(get_backpack_free_weight()) / float(unit_w))))
+		if can_move <= 0:
+			continue
+		cabin_stash_ores[ore_type] = have - can_move
+		backpack_ores[ore_type] = get_ore_count(ore_type) + can_move
+		moved_count += can_move
+		moved_weight += can_move * unit_w
+		moved_value += can_move * OreData.get_value(ore_type)
+
+	if moved_count > 0:
+		_emit_backpack_changed()
+		stash_changed.emit(get_stash_used_weight(), CABIN_STASH_CAPACITY, get_stash_total_value())
+	return {
+		"moved_count": moved_count,
+		"moved_weight": moved_weight,
+		"moved_value": moved_value,
+	}
+
+
+# --- Chaleur du poêle, Repos & Vitalité (prêt pour le futur système jour/nuit) ---
+func is_rested() -> bool:
+	return warmth_buff_remaining > 0.05
+
+
+func get_rest_speed_multiplier() -> float:
+	return (1.0 + REST_SPEED_BONUS) if is_rested() else 1.0
+
+
+func get_rest_dig_multiplier() -> float:
+	return (1.0 + REST_DIG_BONUS) if is_rested() else 1.0
+
+
+func get_rest_fuel_drain_multiplier() -> float:
+	return (1.0 - REST_FUEL_DISCOUNT) if is_rested() else 1.0
+
+
+func apply_cabin_hearth_rest(full_refresh: bool = true) -> void:
+	var prev_v: float = vitality
+	vitality = MAX_VITALITY
+	if not is_equal_approx(prev_v, vitality):
+		vitality_changed.emit(vitality, MAX_VITALITY)
+	if full_refresh:
+		warmth_buff_remaining = MAX_WARMTH_BUFF_DURATION
+		warmth_buff_changed.emit(warmth_buff_remaining, MAX_WARMTH_BUFF_DURATION)
+
+
+func update_safe_zone_recovery(delta: float, in_safe_zone: bool, near_hearth: bool) -> void:
+	if delta <= 0.0:
+		return
+	if in_safe_zone:
+		# Régénération progressive de la vitalité (plus rapide près du poêle)
+		var regen_rate: float = 22.0 if near_hearth else 12.0
+		if vitality < MAX_VITALITY:
+			vitality = minf(MAX_VITALITY, vitality + regen_rate * delta)
+			vitality_changed.emit(vitality, MAX_VITALITY)
+		# Recharge progressive du bonus de chaleur/repos près du poêle
+		var warm_rate: float = 18.0 if near_hearth else 6.0
+		if warmth_buff_remaining < MAX_WARMTH_BUFF_DURATION:
+			warmth_buff_remaining = minf(MAX_WARMTH_BUFF_DURATION, warmth_buff_remaining + warm_rate * delta)
+			warmth_buff_changed.emit(warmth_buff_remaining, MAX_WARMTH_BUFF_DURATION)
+	elif warmth_buff_remaining > 0.0:
+		warmth_buff_remaining = maxf(0.0, warmth_buff_remaining - delta)
+		warmth_buff_changed.emit(warmth_buff_remaining, MAX_WARMTH_BUFF_DURATION)
 
 
 # --- Dynamite (consommable) ---
@@ -506,7 +666,8 @@ func get_dig_radius() -> float:
 func get_dig_strength() -> float:
 	var info: Dictionary = ToolTierData.get_tier_info(equipped_tool_tier)
 	var lv: int = maxi(1, get_tool_level(equipped_tool_tier))
-	return GameConfig.BASE_DIG_STRENGTH + float(info["strength_bonus"]) + float(lv - 1) * 1.15
+	var base: float = GameConfig.BASE_DIG_STRENGTH + float(info["strength_bonus"]) + float(lv - 1) * 1.15
+	return base * get_rest_dig_multiplier()
 
 
 func get_dig_interval() -> float:
@@ -534,7 +695,7 @@ func get_jetpack_max_rise_speed() -> float:
 
 
 func get_jetpack_burn_rate() -> float:
-	return 22.0
+	return 22.0 * get_rest_fuel_drain_multiplier()
 
 
 func consume_fuel(amount: float) -> bool:
@@ -755,9 +916,12 @@ func apply_emergency_recall_penalty() -> int:
 func reset_for_new_game() -> void:
 	money = 0
 	_reset_backpack_dict()
+	_reset_stash_dict()
 	_reset_stats_ores_dict()
 	robot_total_earnings = 0
 	automation_total_earnings = 0
+	vitality = MAX_VITALITY
+	warmth_buff_remaining = 0.0
 
 	tool_tier = 1
 	equipped_tool_tier = 1
@@ -790,6 +954,9 @@ func reset_for_new_game() -> void:
 
 	money_changed.emit(money)
 	_emit_backpack_changed()
+	stash_changed.emit(0, CABIN_STASH_CAPACITY, 0)
+	vitality_changed.emit(vitality, MAX_VITALITY)
+	warmth_buff_changed.emit(0.0, MAX_WARMTH_BUFF_DURATION)
 	fuel_changed.emit(fuel, get_max_fuel())
 	torches_changed.emit(torches, get_max_torches())
 	headlamp_changed.emit(is_headlamp_unlocked(), headlamp_enabled, lighting_level)

@@ -6,8 +6,8 @@ extends Node3D
 ## - MultiMeshInstance3D #2 : ~190 grappes de petites fleurs sauvages (ambre, crème, bleu cobalt)
 ## Disparaissent instantanément quand le joueur creuse le sol sous elles (zéro herbe flottante).
 
-const GRASS_TARGET_COUNT: int = 960
-const FLOWER_TARGET_COUNT: int = 190
+const GRASS_TARGET_COUNT: int = 1800
+const FLOWER_TARGET_COUNT: int = 360
 const BUCKET_SIZE: float = 9.0
 
 var _terrain: TerrainManager
@@ -88,6 +88,8 @@ func _spawn_grass_tufts(
 	rng.seed = world_seed + 3109
 	var limit: float = enclosure_half - 2.9
 	var chute_xz: Vector2 = Vector2(chute_center.x, chute_center.z)
+	var cabin_xz: Vector2 = Vector2(GameConfig.CABIN_POSITION.x, GameConfig.CABIN_POSITION.z)
+	var cabin_clear_r: float = GameConfig.CABIN_PROTECTED_RADIUS + 0.8
 
 	var transforms: Array[Transform3D] = []
 	var colors: Array[Color] = []
@@ -100,6 +102,8 @@ func _spawn_grass_tufts(
 		var x: float = rng.randf_range(-limit, limit)
 		var z: float = rng.randf_range(-limit, limit)
 		if Vector2(x, z).distance_to(chute_xz) < chute_flat_r + 0.8:
+			continue
+		if Vector2(x, z).distance_to(cabin_xz) < cabin_clear_r:
 			continue
 
 		# Regroupe l'herbe en nappes naturelles (évite une distribution trop artificielle)
@@ -160,6 +164,8 @@ func _spawn_wildflowers(
 	rng.seed = world_seed + 4217
 	var limit: float = enclosure_half - 3.2
 	var chute_xz: Vector2 = Vector2(chute_center.x, chute_center.z)
+	var cabin_xz: Vector2 = Vector2(GameConfig.CABIN_POSITION.x, GameConfig.CABIN_POSITION.z)
+	var cabin_clear_r: float = GameConfig.CABIN_PROTECTED_RADIUS + 1.4
 
 	var flower_palette: Array[Color] = [
 		Color(0.98, 0.78, 0.24), # Bouton d'or ambre
@@ -179,6 +185,8 @@ func _spawn_wildflowers(
 		var x: float = rng.randf_range(-limit, limit)
 		var z: float = rng.randf_range(-limit, limit)
 		if Vector2(x, z).distance_to(chute_xz) < chute_flat_r + 1.8:
+			continue
+		if Vector2(x, z).distance_to(cabin_xz) < cabin_clear_r:
 			continue
 
 		var patch_v: float = (patch_noise.get_noise_2d(x + 19.0, z - 11.0) + 1.0) * 0.5

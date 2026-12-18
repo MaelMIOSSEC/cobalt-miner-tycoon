@@ -526,12 +526,19 @@ func _steer_towards(desired_pos: Vector3, delta: float) -> void:
 
 
 func _is_near_outpost_protected(pos: Vector3) -> bool:
-	if pos.y < GameConfig.CHUTE_PROTECTED_MIN_Y - 1.0:
-		return false
-	var dx: float = pos.x - GameConfig.CHUTE_FORECOURT_CENTER.x
-	var dz: float = pos.z - GameConfig.CHUTE_FORECOURT_CENTER.z
-	var safe_r: float = GameConfig.CHUTE_PROTECTED_RADIUS + 1.4
-	return (dx * dx + dz * dz) <= safe_r * safe_r
+	if pos.y >= GameConfig.CHUTE_PROTECTED_MIN_Y - 1.0:
+		var dx: float = pos.x - GameConfig.CHUTE_FORECOURT_CENTER.x
+		var dz: float = pos.z - GameConfig.CHUTE_FORECOURT_CENTER.z
+		var safe_r: float = GameConfig.CHUTE_PROTECTED_RADIUS + 1.4
+		if (dx * dx + dz * dz) <= safe_r * safe_r:
+			return true
+	if pos.y >= GameConfig.CABIN_PROTECTED_MIN_Y - 1.0:
+		var cdx: float = pos.x - GameConfig.CABIN_POSITION.x
+		var cdz: float = pos.z - GameConfig.CABIN_POSITION.z
+		var cabin_r: float = GameConfig.CABIN_PROTECTED_RADIUS + 1.4
+		if (cdx * cdx + cdz * cdz) <= cabin_r * cabin_r:
+			return true
+	return false
 
 
 func _compute_sdf_avoidance(pos: Vector3) -> Vector3:
