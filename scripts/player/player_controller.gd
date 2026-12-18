@@ -119,8 +119,18 @@ func _is_build_mode_active() -> bool:
 
 func set_mouse_captured(captured: bool) -> void:
 	_mouse_captured = captured
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+	if captured:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_ensure_cursor_visible_deferred.call_deferred()
 	cursor_mode_changed.emit(captured)
+
+
+func _ensure_cursor_visible_deferred() -> void:
+	if not _mouse_captured or is_ui_open:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		DisplayServer.cursor_set_shape(DisplayServer.CURSOR_ARROW)
 
 
 func is_mouse_captured() -> bool:
@@ -147,10 +157,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if not _mouse_captured:
-		if event is InputEventMouseButton:
-			var mb: InputEventMouseButton = event as InputEventMouseButton
-			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-				set_mouse_captured(true)
 		return
 
 	if event is InputEventMouseMotion:

@@ -1,0 +1,78 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/procedural_mine_demo.gd" id="1_demo_script"]
+[ext_resource type="PackedScene" path="res://scenes/world/procedural_mine.tscn" id="2_mine_scene"]
+[ext_resource type="Script" path="res://scripts/world/resource_spawner.gd" id="3_spawner_script"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_demo"]
+sky_top_color = Color(0.32, 0.62, 0.94, 1)
+sky_horizon_color = Color(0.88, 0.87, 0.82, 1)
+ground_bottom_color = Color(0.16, 0.22, 0.18, 1)
+ground_horizon_color = Color(0.76, 0.81, 0.75, 1)
+
+[sub_resource type="Sky" id="Sky_demo"]
+sky_material = SubResource("ProceduralSkyMaterial_demo")
+
+[sub_resource type="Environment" id="Environment_demo"]
+background_mode = 2
+sky = SubResource("Sky_demo")
+ambient_light_source = 3
+ambient_light_color = Color(0.58, 0.68, 0.8, 1)
+ambient_light_sky_contribution = 0.52
+ambient_light_energy = 0.82
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.3
+
+[node name="ProceduralMineDemo" type="Node3D"]
+script = ExtResource("1_demo_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_demo")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.848048, -0.383022, 0.365226, 0, 0.690251, 0.72357, -0.529919, -0.613622, 0.585366, 0, 28, 0)
+light_color = Color(1, 0.960784, 0.894118, 1)
+light_energy = 1.35
+shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_max_distance = 75.0
+
+[node name="ProceduralMine" parent="." instance=ExtResource("2_mine_scene")]
+
+[node name="ResourceSpawner" type="Node3D" parent="."]
+script = ExtResource("3_spawner_script")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.928665, 0.37092, 0, -0.37092, 0.928665, 0, 10.5, 14)
+current = true
+fov = 72.0
+far = 180.0
+
+[node name="CaveLight" type="OmniLight3D" parent="Camera3D"]
+visible = false
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 2.0
+omni_range = 24.0
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+
+[node name="StatsLabel" type="Label" parent="Overlay"]
+offset_left = 18.0
+offset_top = 14.0
+offset_right = 920.0
+offset_bottom = 136.0
+theme_override_font_sizes/font_size = 15
+
+[node name="ControlsLabel" type="Label" parent="Overlay"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = -54.0
+offset_right = -18.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 14

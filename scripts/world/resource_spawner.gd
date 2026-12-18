@@ -43,6 +43,25 @@ func setup(terrain: TerrainManager, player: Node3D) -> void:
 		_terrain.terrain_modified.connect(_on_terrain_modified)
 
 
+func reset_resources() -> void:
+	for ores_var: Variant in _chunk_ores.values():
+		var ores: Array = ores_var as Array
+		for raw_ore: Variant in ores:
+			if is_instance_valid(raw_ore):
+				(raw_ore as Node).queue_free()
+	for chests_var: Variant in _chunk_chests.values():
+		var chests: Array = chests_var as Array
+		for raw_chest: Variant in chests:
+			if is_instance_valid(raw_chest):
+				(raw_chest as Node).queue_free()
+	_chunk_ores.clear()
+	_chunk_chests.clear()
+	_populated_chunks.clear()
+	if _terrain != null:
+		for coord: Vector3i in _terrain.get_loaded_chunk_coords():
+			_populate_chunk(coord)
+
+
 func _process(delta: float) -> void:
 	if _full_warn_cooldown > 0.0:
 		_full_warn_cooldown -= delta
@@ -72,28 +91,48 @@ func _populate_chunk(coord: Vector3i) -> void:
 		return
 	_populated_chunks[coord] = true
 
+	var cfg: MineGenerationConfig = _terrain.get_config()
+	var chunk_size_m: float = _terrain.get_chunk_world_size()
+	var world_seed: int = cfg.world_seed if cfg != null else GameConfig.WORLD_SEED
+	var bedrock_y: float = cfg.bedrock_y if cfg != null else GameConfig.BEDROCK_Y
+	var playable_half: float = cfg.playable_half_extent if cfg != null else GameConfig.PLAYABLE_HALF_EXTENT
+
 	var chunk_origin: Vector3 = Vector3(
-		float(coord.x) * GameConfig.CHUNK_WORLD_SIZE,
-		float(coord.y) * GameConfig.CHUNK_WORLD_SIZE,
-		float(coord.z) * GameConfig.CHUNK_WORLD_SIZE
+		float(coord.x) * chunk_size_m,
+		float(coord.y) * chunk_size_m,
+		float(coord.z) * chunk_size_m
 	)
-	var chunk_size_m: float = GameConfig.CHUNK_WORLD_SIZE
 	var chunk_mid_y: float = chunk_origin.y + chunk_size_m * 0.5
 
 	# Pas de filons au-dessus de la surface ni sous le socle
-	if chunk_origin.y > 4.0 or chunk_origin.y + chunk_size_m < GameConfig.BEDROCK_Y + 1.0:
+	if chunk_origin.y > 4.0 or chunk_origin.y + chunk_size_m < bedrock_y + 1.0:
 		return
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = int(hash(Vector4i(coord.x, coord.y, coord.z, GameConfig.WORLD_SEED + 515)))
+	rng.seed = int(hash(Vector4i(coord.x, coord.y, coord.z, world_seed + 515)))
 
-	# Nombre de filons croissant légèrement dans les grandes profondeurs riches en Cobalt
-	var ore_count: int = 8 if chunk_mid_y > -12.0 else (10 if chunk_mid_y > -35.0 else 13)
+	# Nombre total de filons par chunk (volontairement mesuré pour valoriser l'exploration)
+	var ore_count: int = 3 if chunk_mid_y > -12.0 else (4 if chunk_mid_y > -35.0 else 6)
 	var ores_in_chunk: Array[OreNode] = []
 	var placed_positions: Array[Vector3] = []
-	var limit: float = GameConfig.PLAYABLE_HALF_EXTENT - 1.6
+	var limit: float = playable_half - 1.6
 
-	for i: int in range(ore_count * 2):
+	# 1. Filons visibles ancrés directement sur les parois des grottes naturelles
+	if _terrain.chunk_has_cave_surface(coord):
+		_spawn_cave_wall_ores(
+			coord,
+			chunk_origin,
+			chunk_size_m,
+			chunk_mid_y,
+			limit,
+			bedrock_y,
+			rng,
+			ores_in_chunk,
+			placed_positions
+		)
+
+	# 2. Filons enfouis dans la roche solide (révélés uniquement au minage)
+	for i: int in range(ore_count * 3):
 		if ores_in_chunk.size() >= ore_count:
 			break
 		var pos: Vector3 = chunk_origin + Vector3(
@@ -103,7 +142,7 @@ func _populate_chunk(coord: Vector3i) -> void:
 		)
 		if absf(pos.x) > limit or absf(pos.z) > limit:
 			continue
-		if pos.y <= GameConfig.BEDROCK_Y + 1.2:
+		if pos.y <= bedrock_y + 1.2:
 			continue
 		if _terrain.generator.is_chute_protected(pos):
 			continue
@@ -111,12 +150,15 @@ func _populate_chunk(coord: Vector3i) -> void:
 		var surface_y: float = _terrain.get_surface_height(pos.x, pos.z)
 		if pos.y > surface_y - 1.7:
 			continue
-		if _terrain.get_density_at(pos) > -0.25:
+		if _terrain.get_density_at(pos) > -0.35:
+			continue
+		# Ne laisse pas un filon enfoui s'exposer directement sur la paroi d'une grotte
+		if _is_position_exposed(pos, 0.75):
 			continue
 
 		var too_close: bool = false
 		for p: Vector3 in placed_positions:
-			if p.distance_squared_to(pos) < 2.6:
+			if p.distance_squared_to(pos) < 7.5:
 				too_close = true
 				break
 		if too_close:
@@ -147,7 +189,7 @@ func _populate_chunk(coord: Vector3i) -> void:
 			)
 			if absf(cpos.x) > limit - 1.0 or absf(cpos.z) > limit - 1.0:
 				continue
-			if cpos.y <= GameConfig.BEDROCK_Y + 2.0:
+			if cpos.y <= bedrock_y + 2.0:
 				continue
 			if _terrain.generator.is_chute_protected(cpos):
 				continue
@@ -165,6 +207,143 @@ func _populate_chunk(coord: Vector3i) -> void:
 			var chests_arr: Array[TreasureChest] = [chest]
 			_chunk_chests[coord] = chests_arr
 			break
+
+
+func _spawn_cave_wall_ores(
+	coord: Vector3i,
+	chunk_origin: Vector3,
+	chunk_size_m: float,
+	chunk_mid_y: float,
+	limit: float,
+	bedrock_y: float,
+	rng: RandomNumberGenerator,
+	ores_in_chunk: Array[OreNode],
+	placed_positions: Array[Vector3]
+) -> void:
+	var wall_target: int = 0
+	if chunk_mid_y > -16.0:
+		wall_target = 1 if rng.randf() < 0.45 else 0
+	elif chunk_mid_y > -38.0:
+		wall_target = 1 if rng.randf() < 0.70 else 0
+	else:
+		wall_target = 1 + (1 if rng.randf() < 0.50 else 0)
+	if wall_target <= 0:
+		return
+	var wall_spawned: int = 0
+	var max_attempts: int = wall_target * 16
+
+	for attempt: int in range(max_attempts):
+		if wall_spawned >= wall_target:
+			break
+		var candidate: Vector3 = chunk_origin + Vector3(
+			rng.randf_range(0.65, chunk_size_m - 0.65),
+			rng.randf_range(0.65, chunk_size_m - 0.65),
+			rng.randf_range(0.65, chunk_size_m - 0.65)
+		)
+		if absf(candidate.x) > limit or absf(candidate.z) > limit:
+			continue
+		if candidate.y <= bedrock_y + 1.5:
+			continue
+		if _terrain.generator.is_chute_protected(candidate):
+			continue
+
+		var d0: float = _terrain.get_density_at(candidate)
+		if d0 <= -1.55 or d0 >= 1.55:
+			continue
+
+		var snapped: Dictionary = _snap_to_cave_wall(candidate, limit, bedrock_y)
+		if not bool(snapped["valid"]):
+			continue
+
+		var wall_pos: Vector3 = snapped["pos"] as Vector3
+		var wall_normal: Vector3 = snapped["normal"] as Vector3
+		var surface_y: float = float(snapped["surface_y"])
+		if _world_to_chunk(wall_pos) != coord:
+			continue
+
+		var too_close: bool = false
+		for p: Vector3 in placed_positions:
+			if p.distance_squared_to(wall_pos) < 18.0:
+				too_close = true
+				break
+		if too_close:
+			continue
+
+		var ore_type: int = _pick_ore_type_for_depth(wall_pos.y, surface_y, rng)
+		if ore_type < 0:
+			ore_type = OreData.OreType.IRON
+
+		placed_positions.append(wall_pos)
+		var node: OreNode = ORE_SCENE.instantiate() as OreNode
+		add_child(node)
+		node.global_position = wall_pos
+		_align_node_to_normal(node, wall_normal, rng)
+		node.setup(ore_type, coord, rng.randi(), _ore_materials[ore_type] as StandardMaterial3D)
+		node.ore_collected.connect(_on_ore_collected)
+		node.reveal()
+		ores_in_chunk.append(node)
+		wall_spawned += 1
+
+
+func _snap_to_cave_wall(start_pos: Vector3, limit: float, bedrock_y: float) -> Dictionary:
+	var vs: float = _terrain.get_voxel_size()
+	var cur: Vector3 = start_pos
+	var cur_d: float = _terrain.get_density_at(cur)
+	var normal: Vector3 = Vector3.UP
+
+	for step_i: int in range(4):
+		var grad: Vector3 = _sample_density_gradient(cur, vs * 0.65)
+		var g_len_sq: float = grad.length_squared()
+		if g_len_sq < 0.0001:
+			return {"valid": false}
+		normal = grad / sqrt(g_len_sq)
+		if absf(cur_d) < 0.06:
+			break
+		cur -= normal * clampf(cur_d * vs * 0.80, -0.90, 0.90)
+		cur_d = _terrain.get_density_at(cur)
+
+	if absf(cur_d) > 0.18:
+		return {"valid": false}
+	if absf(cur.x) > limit or absf(cur.z) > limit:
+		return {"valid": false}
+	if cur.y <= bedrock_y + 1.4 or _terrain.generator.is_chute_protected(cur):
+		return {"valid": false}
+
+	var surface_y: float = _terrain.get_surface_height(cur.x, cur.z)
+	if cur.y > surface_y - 4.5:
+		return {"valid": false}
+
+	# Privilégie les parois latérales et voûtes (évite le milieu du sol plat et les plafonds horizontaux)
+	if absf(normal.y) > 0.78:
+		return {"valid": false}
+
+	# Garantit un vrai ancrage dans la roche solide et de l'air libre côté grotte (jamais flottant)
+	var behind_d: float = _terrain.get_density_at(cur - normal * 0.45)
+	var front_d: float = _terrain.get_density_at(cur + normal * 0.48)
+	if behind_d >= -0.15 or front_d <= 0.08:
+		return {"valid": false}
+
+	return {
+		"valid": true,
+		"pos": cur - normal * 0.06,
+		"normal": normal,
+		"surface_y": surface_y,
+	}
+
+
+func _sample_density_gradient(pos: Vector3, eps: float) -> Vector3:
+	var dx: float = _terrain.get_density_at(pos + Vector3(eps, 0.0, 0.0)) - _terrain.get_density_at(pos - Vector3(eps, 0.0, 0.0))
+	var dy: float = _terrain.get_density_at(pos + Vector3(0.0, eps, 0.0)) - _terrain.get_density_at(pos - Vector3(0.0, eps, 0.0))
+	var dz: float = _terrain.get_density_at(pos + Vector3(0.0, 0.0, eps)) - _terrain.get_density_at(pos - Vector3(0.0, 0.0, eps))
+	return Vector3(dx, dy, dz)
+
+
+func _align_node_to_normal(node: Node3D, normal: Vector3, rng: RandomNumberGenerator) -> void:
+	var up_dir: Vector3 = normal.normalized()
+	var ref_vec: Vector3 = Vector3.RIGHT if absf(up_dir.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
+	var x_axis: Vector3 = up_dir.cross(ref_vec).normalized()
+	var z_axis: Vector3 = x_axis.cross(up_dir).normalized()
+	node.basis = Basis(x_axis, up_dir, z_axis) * Basis(Vector3.UP, rng.randf_range(0.0, TAU))
 
 
 func _pick_ore_type_for_depth(y: float, surface_y: float, rng: RandomNumberGenerator) -> int:
@@ -393,7 +572,7 @@ func _find_nearest_ore_internal(
 
 
 func _world_to_chunk(pos: Vector3) -> Vector3i:
-	var cs: float = GameConfig.CHUNK_WORLD_SIZE
+	var cs: float = _terrain.get_chunk_world_size() if _terrain != null else GameConfig.CHUNK_WORLD_SIZE
 	return Vector3i(
 		floori(pos.x / cs),
 		floori(pos.y / cs),
