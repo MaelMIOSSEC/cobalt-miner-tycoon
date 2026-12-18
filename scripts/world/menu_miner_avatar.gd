@@ -65,11 +65,17 @@ func _build_miner() -> void:
 	var hand_socket: Node3D = parts["right_hand_socket"] as Node3D
 	if is_instance_valid(hand_socket):
 		var tool_holder: Node3D = Node3D.new()
-		tool_holder.basis = Basis(Vector3.RIGHT, deg_to_rad(100.0)) * Basis(Vector3.UP, PI)
-		tool_holder.scale = Vector3.ONE * 0.90
 		hand_socket.add_child(tool_holder)
-		var shovel: Node3D = ShovelMeshBuilder.build_shovel(tool_holder)
-		shovel.position = Vector3(0.0, -0.78, 0.0)
+		var tool_parts: Dictionary = ToolModelLoader.instantiate_tool(tool_holder, 1, 1, false)
+		var is_glb: bool = bool(tool_parts["is_glb"])
+		var shovel: Node3D = tool_parts["root"] as Node3D
+		if is_glb:
+			tool_holder.basis = Basis(Vector3.RIGHT, deg_to_rad(14.0))
+			tool_holder.scale = Vector3.ONE * 0.90
+		else:
+			tool_holder.basis = Basis(Vector3.RIGHT, deg_to_rad(100.0)) * Basis(Vector3.UP, PI)
+			tool_holder.scale = Vector3.ONE * 0.90
+			shovel.position = Vector3(0.0, -0.78, 0.0)
 
 	# Halo bleu Cobalt subtil dans le dos du sac/jetpack
 	_cobalt_light = OmniLight3D.new()

@@ -20,6 +20,11 @@ const TIERS: Dictionary = {
 		"strength_bonus": 0.0,
 		"interval_mult": 1.0,
 		"desc": "Creuse l'herbe et la terre (Dureté 1).",
+		"model_paths": [
+			"res://assets/models/tools/shovel_lvl1.glb",
+			"res://assets/models/tools/shovel_lvl2.glb",
+			"res://assets/models/tools/shovel_lvl3.glb",
+		],
 	},
 	2: {
 		"name": "Pioche",
@@ -30,6 +35,11 @@ const TIERS: Dictionary = {
 		"strength_bonus": 1.4,
 		"interval_mult": 0.92,
 		"desc": "Brise la Roche calcaire (Dureté 2) + meilleur rayon.",
+		"model_paths": [
+			"res://assets/models/tools/pickaxe_lvl1.glb",
+			"res://assets/models/tools/pickaxe_lvl2.glb",
+			"res://assets/models/tools/pickaxe_lvl3.glb",
+		],
 	},
 	3: {
 		"name": "Marteau-piqueur",
@@ -40,6 +50,11 @@ const TIERS: Dictionary = {
 		"strength_bonus": 3.1,
 		"interval_mult": 0.80,
 		"desc": "Perce le Granit profond (Dureté 3) rapidement.",
+		"model_paths": [
+			"res://assets/models/tools/jackhammer_lvl1.glb",
+			"res://assets/models/tools/jackhammer_lvl2.glb",
+			"res://assets/models/tools/jackhammer_lvl3.glb",
+		],
 	},
 	4: {
 		"name": "Foreuse laser",
@@ -50,6 +65,11 @@ const TIERS: Dictionary = {
 		"strength_bonus": 5.4,
 		"interval_mult": 0.68,
 		"desc": "Pulvérise le Basalte de Cobalt (Dureté 4) à grande vitesse.",
+		"model_paths": [
+			"res://assets/models/tools/laser_drill_lvl1.glb",
+			"res://assets/models/tools/laser_drill_lvl2.glb",
+			"res://assets/models/tools/laser_drill_lvl3.glb",
+		],
 	},
 }
 
@@ -81,3 +101,12 @@ static func get_alloy_name(level: int) -> String:
 
 static func get_tier_description(tier: int) -> String:
 	return String(get_tier_info(tier)["desc"])
+
+
+static func get_model_path(tier: int, level: int) -> String:
+	var info: Dictionary = get_tier_info(tier)
+	var paths: Array = info.get("model_paths", []) as Array
+	if paths.is_empty():
+		return ""
+	var idx: int = clampi(level - 1, 0, paths.size() - 1)
+	return String(paths[idx])

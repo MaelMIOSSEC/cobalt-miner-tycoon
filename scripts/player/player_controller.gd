@@ -66,6 +66,7 @@ var _hip_dynamite: Node3D
 var _hip_torch: Node3D
 var _headlamp_lens_mat: StandardMaterial3D
 var _tp_tool_tier: int = 0
+var _tp_tool_level: int = 0
 var _walk_cycle: float = 0.0
 var _tp_swing_timer: float = 0.0
 var _body_anim_time: float = 0.0
@@ -634,38 +635,57 @@ func _sync_player_gear_visuals() -> void:
 func _sync_third_person_tool() -> void:
 	if not is_instance_valid(_right_hand_socket):
 		return
-	if _tp_tool_tier == GameState.equipped_tool_tier:
+	var target_tier: int = GameState.equipped_tool_tier
+	var target_level: int = maxi(1, GameState.get_tool_level(target_tier))
+	if _tp_tool_tier == target_tier and _tp_tool_level == target_level:
 		return
-	_tp_tool_tier = GameState.equipped_tool_tier
+	_tp_tool_tier = target_tier
+	_tp_tool_level = target_level
 
 	for child: Node in _right_hand_socket.get_children():
+		_right_hand_socket.remove_child(child)
 		child.queue_free()
 
 	var holder: Node3D = Node3D.new()
 	holder.name = "ThirdPersonToolHolder"
 	_right_hand_socket.add_child(holder)
 
-	match GameState.equipped_tool_tier:
-		1:
-			holder.basis = Basis(Vector3.RIGHT, deg_to_rad(100.0)) * Basis(Vector3.UP, PI)
-			holder.scale = Vector3.ONE * 0.82
-			var shovel: Node3D = ShovelMeshBuilder.build_shovel(holder)
-			shovel.position = Vector3(0.0, -0.78, 0.0)
-		2:
-			holder.basis = Basis(Vector3.RIGHT, deg_to_rad(-18.0)) * Basis(Vector3.UP, PI * 0.5)
-			holder.scale = Vector3.ONE * 0.85
-			var pickaxe: Node3D = PickaxeMeshBuilder.build_pickaxe(holder)
-			pickaxe.position = Vector3(0.0, -0.34, 0.0)
-		3:
-			holder.basis = Basis(Vector3.RIGHT, PI * 0.5)
-			holder.scale = Vector3.ONE * 0.72
-			var jh_parts: Dictionary = JackhammerMeshBuilder.build_jackhammer(holder)
-			(jh_parts["root"] as Node3D).position = Vector3(0.0, -0.68, 0.0)
-		_:
-			holder.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
-			holder.scale = Vector3.ONE * 0.78
-			var drill_parts: Dictionary = DrillArmMeshBuilder.build_drill_arm(holder)
-			(drill_parts["root"] as Node3D).position = Vector3(0.0, -0.66, 0.0)
+	var parts: Dictionary = ToolModelLoader.instantiate_tool(holder, target_tier, target_level, false)
+	var is_glb: bool = bool(parts["is_glb"])
+	var tool_root: Node3D = parts["root"] as Node3D
+
+	if is_glb:
+		match target_tier:
+			1:
+				holder.basis = Basis(Vector3.RIGHT, deg_to_rad(14.0))
+				holder.scale = Vector3.ONE * 0.82
+			2:
+				holder.basis = Basis(Vector3.RIGHT, deg_to_rad(-18.0))
+				holder.scale = Vector3.ONE * 0.85
+			3:
+				holder.basis = Basis.IDENTITY
+				holder.scale = Vector3.ONE * 0.76
+			_:
+				holder.basis = Basis.IDENTITY
+				holder.scale = Vector3.ONE * 0.80
+	else:
+		match target_tier:
+			1:
+				holder.basis = Basis(Vector3.RIGHT, deg_to_rad(100.0)) * Basis(Vector3.UP, PI)
+				holder.scale = Vector3.ONE * 0.82
+				tool_root.position = Vector3(0.0, -0.78, 0.0)
+			2:
+				holder.basis = Basis(Vector3.RIGHT, deg_to_rad(-18.0)) * Basis(Vector3.UP, PI * 0.5)
+				holder.scale = Vector3.ONE * 0.85
+				tool_root.position = Vector3(0.0, -0.34, 0.0)
+			3:
+				holder.basis = Basis(Vector3.RIGHT, PI * 0.5)
+				holder.scale = Vector3.ONE * 0.72
+				tool_root.position = Vector3(0.0, -0.68, 0.0)
+			_:
+				holder.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
+				holder.scale = Vector3.ONE * 0.78
+				tool_root.position = Vector3(0.0, -0.66, 0.0)
 
 
 func _on_jetpack_fuel_depleted() -> void:
