@@ -35,6 +35,8 @@ var _current_target_prompt: String = ""
 var _active_robots: Array[MiningRobot] = []
 var _automation_manager: Node3D
 var _build_controller: Node3D
+var _day_night_manager: DayNightManager
+var _security_manager: SecurityAndMobManager
 var _confirm_quit_modal: CanvasLayer
 var _in_main_menu: bool = true
 var _menu_cam_time: float = 0.0
@@ -90,10 +92,25 @@ func _ready() -> void:
 	_build_controller.connect("build_mode_changed", _on_build_mode_changed)
 	player.set_build_controller(_build_controller)
 
-	# Initialise la transition dynamique d'obscurité en profondeur et les réglages graphiques
+	# Initialise le cycle Jour/Nuit, la sécurité (gardes/miradors) et les mobs nocturnes
+	_day_night_manager = DayNightManager.new()
+	_day_night_manager.name = "DayNightManager"
+	add_child(_day_night_manager)
+
+	# Initialise la transition dynamique d'obscurité en profondeur + cycle Jour/Nuit
 	lighting_manager.setup(world_environment, sun_light, player, terrain_manager)
+	lighting_manager.set_day_night_manager(_day_night_manager)
 	GameSettings.settings_changed.connect(_apply_graphics_to_world)
 	_apply_graphics_to_world()
+
+	_security_manager = SecurityAndMobManager.new()
+	_security_manager.name = "SecurityAndMobManager"
+	add_child(_security_manager)
+	_security_manager.setup(terrain_manager, player, _day_night_manager.is_night)
+
+	EventBus.player_arrested.connect(_on_player_arrested)
+	EventBus.player_died.connect(_on_player_died)
+	EventBus.mob_killed.connect(_on_mob_killed)
 
 	# Connexion des signaux joueur / ressources / trémie murale / boutique
 	player.dig_feedback.connect(_on_feedback)
@@ -194,12 +211,23 @@ func _process(delta: float) -> void:
 		GameState.record_play_time(delta)
 		GameState.record_depth(depth)
 
+	var sim_paused: bool = _in_main_menu or player.is_ui_open or hud.pause_overlay.visible
+	if is_instance_valid(_day_night_manager):
+		_day_night_manager.set_paused(sim_paused)
+	if is_instance_valid(_security_manager):
+		_security_manager.set_paused(sim_paused)
+
 	var is_recharging: bool = player.jetpack.update_recharge(delta, jailer_chute.is_player_in_recharge_zone)
 	hud.set_recharging(is_recharging)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _in_main_menu or player.is_ui_open:
+		return
+	if event.is_action_pressed("debug_toggle_day_night") and player.is_mouse_captured():
+		if is_instance_valid(_day_night_manager):
+			_day_night_manager.toggle_day_night_instant()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("interact") and jailer_chute.is_player_in_zone and player.is_mouse_captured():
 		jailer_chute.interact()
@@ -236,6 +264,10 @@ func _update_menu_camera(delta: float) -> void:
 func _enter_main_menu() -> void:
 	_in_main_menu = true
 	_modal_return_target = ""
+	if is_instance_valid(_day_night_manager):
+		_day_night_manager.set_paused(true)
+	if is_instance_valid(_security_manager):
+		_security_manager.set_paused(true)
 	if is_instance_valid(_build_controller):
 		_build_controller.call("exit_build_mode")
 	player.is_ui_open = true
@@ -271,6 +303,10 @@ func _start_or_resume_from_menu() -> void:
 	hud.set_pause_visible(false)
 	player.is_ui_open = false
 	player.set_mouse_captured(true)
+	if is_instance_valid(_day_night_manager):
+		_day_night_manager.set_paused(false)
+	if is_instance_valid(_security_manager):
+		_security_manager.set_paused(false)
 	_refresh_prompt()
 
 
@@ -290,6 +326,11 @@ func _start_new_game() -> void:
 		child.queue_free()
 
 	GameState.reset_for_new_game()
+	if is_instance_valid(_day_night_manager):
+		_day_night_manager.reset_to_morning()
+	if is_instance_valid(_security_manager):
+		_security_manager.reset_all()
+	player.heal_full()
 	player.teleport_to_surface(_get_surface_spawn_pos())
 	player.rotation.y = 0.0
 	_start_or_resume_from_menu()
@@ -453,9 +494,44 @@ func _refresh_prompt() -> void:
 func _on_recharge_zone_entered() -> void:
 	if _in_main_menu:
 		return
+	player.heal_full()
 	var refilled_torches: bool = GameState.refill_torches()
 	if refilled_torches:
-		hud.show_feedback("Torches rechargées à %d / %d !" % [GameState.torches, GameState.get_max_torches()], false, 1.8)
+		hud.show_feedback("Torches rechargées à %d / %d et PV restaurés !" % [GameState.torches, GameState.get_max_torches()], false, 1.8)
+
+
+func _on_player_arrested(_guard: Node) -> void:
+	if _in_main_menu:
+		return
+	var lost: Dictionary = GameState.confiscate_player_stuff()
+	var lost_ores: int = int(lost["lost_ores_value"])
+	var lost_weapons: int = int(lost["lost_weapons"])
+	player.teleport_to_surface(_get_surface_spawn_pos())
+	player.rotation.y = 0.0
+	player.heal_full()
+	var details: String = "%d arme(s) confisquée(s)" % lost_weapons
+	if lost_ores > 0:
+		details += " et sac saisi (-%s)" % UIStyle.format_money(lost_ores)
+	hud.show_feedback("ARRÊTÉ PAR UN GARDE ! %s — Rachetez vos armes à l'Établi [TAB]." % details, true, 4.2)
+
+
+func _on_player_died(_killer: Node) -> void:
+	if _in_main_menu:
+		return
+	var lost_val: int = GameState.apply_emergency_recall_penalty()
+	player.heal_full()
+	player.teleport_to_surface(_get_surface_spawn_pos())
+	player.rotation.y = 0.0
+	if lost_val > 0:
+		hud.show_feedback("VOUS ÊTES MORT ! Réapparition devant la trémie (sac perdu : -%s)." % UIStyle.format_money(lost_val), true, 3.8)
+	else:
+		hud.show_feedback("VOUS ÊTES MORT ! Réapparition devant la trémie des geôliers.", true, 3.4)
+
+
+func _on_mob_killed(_mob: Node, _killer: Node) -> void:
+	if _in_main_menu:
+		return
+	hud.show_feedback("Créature nocturne éliminée !", false, 1.8)
 
 
 func _on_robots_changed(_active_count: int, _max_count: int, _total_earnings: int) -> void:
@@ -512,6 +588,12 @@ func _ensure_input_actions() -> void:
 		"build_slot_4": [KEY_4],
 		"build_slot_5": [KEY_5],
 		"build_slot_6": [KEY_6],
+		"weapon_slot_1": [KEY_7],
+		"weapon_slot_2": [KEY_8],
+		"weapon_slot_3": [KEY_9],
+		"holster_weapon": [KEY_H],
+		"cycle_weapon": [KEY_C],
+		"debug_toggle_day_night": [KEY_N],
 		"pause": [KEY_ESCAPE],
 	}
 

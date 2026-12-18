@@ -67,9 +67,17 @@ var _hip_torch: Node3D
 var _headlamp_lens_mat: StandardMaterial3D
 var _tp_tool_tier: int = 0
 var _tp_tool_level: int = 0
+var _tp_weapon_id: String = ""
+var _tp_weapon_muzzle: Node3D = null
 var _walk_cycle: float = 0.0
 var _tp_swing_timer: float = 0.0
 var _body_anim_time: float = 0.0
+
+# Santé & combat (HealthComponent attaché dynamiquement)
+var health_component: HealthComponent
+var _attack_cooldown: float = 0.0
+var _combat_regen_delay: float = 0.0
+var _shot_tracers: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -78,6 +86,7 @@ func _ready() -> void:
 	floor_snap_length = 0.25
 
 	dig_ray.target_position = Vector3(0.0, 0.0, -GameConfig.BASE_DIG_RANGE)
+	_setup_health_component()
 	_setup_fx_resources()
 	_setup_player_body_and_camera()
 
@@ -87,6 +96,7 @@ func _ready() -> void:
 	GameState.dynamite_changed.connect(_on_player_gear_changed_1)
 	GameState.torches_changed.connect(_on_player_gear_changed_2)
 	GameState.equipment_changed.connect(_sync_third_person_tool)
+	EventBus.weapon_state_changed.connect(_on_weapon_state_changed)
 	_sync_headlamp()
 	_sync_player_gear_visuals()
 	_sync_third_person_tool()
@@ -216,6 +226,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_camera_view()
 		return
 
+	if event.is_action_pressed("holster_weapon"):
+		GameState.toggle_weapon_holster()
+		return
+
+	if event.is_action_pressed("cycle_weapon"):
+		GameState.cycle_weapon()
+		return
+
+	if event.is_action_pressed("weapon_slot_1"):
+		GameState.equip_weapon("knife")
+		return
+
+	if event.is_action_pressed("weapon_slot_2"):
+		GameState.equip_weapon("sword")
+		return
+
+	if event.is_action_pressed("weapon_slot_3"):
+		GameState.equip_weapon("pistol")
+		return
+
 	if event.is_action_pressed("interact") and is_instance_valid(_aimed_chest) and not _aimed_chest.is_opened:
 		_aimed_chest.interact_open()
 		get_viewport().set_input_as_handled()
@@ -223,14 +253,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_particles(delta)
+	_update_shot_tracers(delta)
 	_update_camera_shake(delta)
 
 	if _dig_cooldown > 0.0:
 		_dig_cooldown -= delta
+	if _attack_cooldown > 0.0:
+		_attack_cooldown -= delta
 	if _blocked_msg_cooldown > 0.0:
 		_blocked_msg_cooldown -= delta
 	if _dynamite_cooldown > 0.0:
 		_dynamite_cooldown -= delta
+	if _combat_regen_delay > 0.0:
+		_combat_regen_delay = maxf(0.0, _combat_regen_delay - delta)
+	elif health_component != null and not health_component.is_dead and health_component.current_health < health_component.max_health:
+		health_component.heal(2.5 * delta)
 
 	var can_control: bool = _mouse_captured and not is_ui_open
 
@@ -265,16 +302,23 @@ func _physics_process(delta: float) -> void:
 			velocity.x = lerpf(velocity.x, 0.0, clampf(decel * delta, 0.0, 1.0))
 			velocity.z = lerpf(velocity.z, 0.0, clampf(decel * delta, 0.0, 1.0))
 
-		is_mining_held = Input.is_action_pressed("dig") and not _is_build_mode_active()
-		if is_mining_held:
-			dig_ray.force_raycast_update()
-			if dig_ray.is_colliding():
-				var col: Object = dig_ray.get_collider()
-				if col is Node and ((col as Node).is_in_group("terrain") or (col as Node).is_in_group("ore_node")):
-					has_mine_hit = true
-					mine_hit_pos = dig_ray.get_collision_point()
-			if _dig_cooldown <= 0.0:
-				_try_dig()
+		var active_weapon: WeaponData = GameState.get_active_weapon_data()
+		var action_held: bool = Input.is_action_pressed("dig") and not _is_build_mode_active()
+		if action_held:
+			if active_weapon != null:
+				if _attack_cooldown <= 0.0:
+					_perform_weapon_attack(active_weapon)
+			else:
+				is_mining_held = true
+				dig_ray.force_raycast_update()
+				if dig_ray.is_colliding():
+					var col: Object = dig_ray.get_collider()
+					if col is Node and ((col as Node).is_in_group("terrain") or (col as Node).is_in_group("ore_node")):
+						has_mine_hit = true
+						mine_hit_pos = dig_ray.get_collision_point()
+				if _dig_cooldown <= 0.0:
+					if not _try_tool_melee_mob():
+						_try_dig()
 
 		_update_recall_hold(delta)
 		_update_aim_target()
@@ -635,10 +679,14 @@ func _sync_player_gear_visuals() -> void:
 func _sync_third_person_tool() -> void:
 	if not is_instance_valid(_right_hand_socket):
 		return
+	var active_weapon: WeaponData = GameState.get_active_weapon_data()
+	var target_weapon_id: String = active_weapon.weapon_id if active_weapon != null else ""
 	var target_tier: int = GameState.equipped_tool_tier
 	var target_level: int = maxi(1, GameState.get_tool_level(target_tier))
-	if _tp_tool_tier == target_tier and _tp_tool_level == target_level:
+	if _tp_weapon_id == target_weapon_id and _tp_tool_tier == target_tier and _tp_tool_level == target_level:
 		return
+	_tp_weapon_id = target_weapon_id
+	_tp_weapon_muzzle = null
 	_tp_tool_tier = target_tier
 	_tp_tool_level = target_level
 
@@ -649,6 +697,10 @@ func _sync_third_person_tool() -> void:
 	var holder: Node3D = Node3D.new()
 	holder.name = "ThirdPersonToolHolder"
 	_right_hand_socket.add_child(holder)
+
+	if active_weapon != null:
+		_build_third_person_weapon(holder, active_weapon)
+		return
 
 	var parts: Dictionary = ToolModelLoader.instantiate_tool(holder, target_tier, target_level, false)
 	var is_glb: bool = bool(parts["is_glb"])
@@ -792,3 +844,277 @@ func _update_particles(delta: float) -> void:
 			var ratio: float = 1.0 - (life / max_life)
 			node.scale = Vector3.ONE * maxf(0.05, ratio)
 		idx -= 1
+
+
+# ==============================================================================
+# SANTÉ (HealthComponent), COMBAT MÊLÉE / DISTANCE & EFFETS DE TIR
+# ==============================================================================
+
+func _setup_health_component() -> void:
+	health_component = HealthComponent.new()
+	health_component.name = "HealthComponent"
+	health_component.max_health = 100.0
+	health_component.invulnerability_duration = 0.25
+	add_child(health_component)
+	health_component.health_changed.connect(_on_health_changed)
+	health_component.damaged.connect(_on_health_damaged)
+	health_component.died.connect(_on_health_died)
+	health_component.initialize(100.0)
+
+
+func apply_damage(amount: float, attacker: Node = null) -> void:
+	if health_component == null:
+		return
+	var dealt: float = health_component.apply_damage(amount, attacker)
+	if dealt > 0.0:
+		_combat_regen_delay = 5.0
+
+
+func heal_full() -> void:
+	if health_component != null:
+		health_component.reset_full()
+
+
+func _on_health_changed(current: float, maximum: float) -> void:
+	EventBus.player_health_changed.emit(current, maximum)
+
+
+func _on_health_damaged(amount: float, attacker: Node) -> void:
+	EventBus.player_damaged.emit(amount, attacker)
+
+
+func _on_health_died(killer: Node) -> void:
+	EventBus.player_died.emit(killer)
+
+
+func _on_weapon_state_changed(_weapon_data: WeaponData, _is_drawn: bool) -> void:
+	_sync_third_person_tool()
+
+
+func _try_tool_melee_mob() -> bool:
+	if _attack_cooldown > 0.0:
+		return false
+	var melee_range: float = 3.3
+	var hit: Dictionary = _raycast_combat(melee_range)
+	var mob: Node = null
+	var hit_pos: Vector3 = Vector3.ZERO
+	var hit_normal: Vector3 = Vector3.UP
+
+	if not hit.is_empty():
+		var col: Object = hit.get("collider", null)
+		if col is Node and (col as Node).is_in_group("damageable"):
+			mob = col as Node
+			hit_pos = hit["position"] as Vector3
+			hit_normal = hit["normal"] as Vector3
+
+	if mob == null:
+		mob = _find_melee_cone_mob(melee_range, 0.90)
+		if mob is Node3D:
+			hit_pos = (mob as Node3D).global_position + Vector3(0.0, 0.95, 0.0)
+			hit_normal = -(-camera.global_transform.basis.z)
+
+	if mob == null:
+		return false
+
+	var dmg: float = GameState.get_tool_melee_damage()
+	var forward: Vector3 = -camera.global_transform.basis.z
+	var knockback: Vector3 = Vector3(forward.x, 0.0, forward.z).normalized() * 4.0
+	if mob.has_method("take_damage"):
+		mob.call("take_damage", dmg, self, knockback)
+	_attack_cooldown = maxf(0.32, GameState.get_dig_interval() * 4.5)
+	_dig_cooldown = _attack_cooldown
+	tool_view.trigger_swing()
+	_tp_swing_timer = 0.28
+	_spawn_burst(hit_pos, hit_normal, Color(0.95, 0.24, 0.22), 7, false)
+	return true
+
+
+func _perform_weapon_attack(weapon: WeaponData) -> void:
+	_attack_cooldown = weapon.attack_cooldown
+	tool_view.trigger_swing()
+	_tp_swing_timer = 0.26
+
+	var origin: Vector3 = camera.global_position
+	var forward: Vector3 = -camera.global_transform.basis.z.normalized()
+	var hit: Dictionary = _raycast_combat(weapon.attack_range)
+	var end_pos: Vector3 = origin + forward * weapon.attack_range
+	var hit_mob: Node = null
+	var hit_normal: Vector3 = -forward
+
+	if not hit.is_empty():
+		end_pos = hit["position"] as Vector3
+		hit_normal = hit["normal"] as Vector3
+		var col: Object = hit.get("collider", null)
+		if col is Node and (col as Node).is_in_group("damageable"):
+			hit_mob = col as Node
+
+	if weapon.weapon_type == WeaponData.WeaponType.MELEE and hit_mob == null:
+		hit_mob = _find_melee_cone_mob(weapon.attack_range, 0.85)
+		if hit_mob is Node3D:
+			end_pos = (hit_mob as Node3D).global_position + Vector3(0.0, 0.95, 0.0)
+
+	if hit_mob != null and hit_mob.has_method("take_damage"):
+		var kb_force: float = 5.5 if weapon.weapon_type == WeaponData.WeaponType.MELEE else 3.2
+		var kb: Vector3 = Vector3(forward.x, 0.0, forward.z).normalized() * kb_force
+		hit_mob.call("take_damage", weapon.damage, self, kb)
+		_spawn_burst(end_pos, hit_normal, Color(0.95, 0.22, 0.22), 9, false)
+	elif not hit.is_empty() and weapon.weapon_type == WeaponData.WeaponType.RANGED:
+		_spawn_burst(end_pos + hit_normal * 0.05, hit_normal, Color(1.0, 0.78, 0.30), 6, true)
+
+	if weapon.weapon_type == WeaponData.WeaponType.RANGED:
+		add_camera_shake(0.07)
+		var muzzle_pos: Vector3
+		if not _is_third_person and is_instance_valid(tool_view):
+			muzzle_pos = tool_view.get_weapon_muzzle_position()
+		elif is_instance_valid(_tp_weapon_muzzle):
+			muzzle_pos = _tp_weapon_muzzle.global_position
+		else:
+			muzzle_pos = camera.global_position + forward * 0.65 + camera.global_transform.basis.x * 0.22
+		_spawn_pistol_tracer(muzzle_pos, end_pos)
+
+
+func _raycast_combat(max_dist: float) -> Dictionary:
+	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var origin: Vector3 = camera.global_position
+	var extra: float = camera.global_position.distance_to(head.global_position) if _is_third_person else 0.0
+	var forward: Vector3 = -camera.global_transform.basis.z.normalized()
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		origin,
+		origin + forward * (max_dist + extra),
+		35 # Terrain (1) + Structures (2) + Mobs (32)
+	)
+	query.exclude = [get_rid()]
+	return space_state.intersect_ray(query)
+
+
+func _find_melee_cone_mob(max_range: float, min_dot: float) -> Node:
+	var origin: Vector3 = head.global_position
+	var forward: Vector3 = -camera.global_transform.basis.z.normalized()
+	var best_mob: Node = null
+	var best_dist: float = max_range
+	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+
+	for node: Node in get_tree().get_nodes_in_group("damageable"):
+		if not (node is Node3D) or not is_instance_valid(node):
+			continue
+		var target_pos: Vector3 = (node as Node3D).global_position + Vector3(0.0, 0.9, 0.0)
+		var to_mob: Vector3 = target_pos - origin
+		var d: float = to_mob.length()
+		if d > best_dist or d < 0.05:
+			continue
+		if forward.dot(to_mob / d) < min_dot:
+			continue
+		# Vérifie qu'aucun mur/rocher ne sépare le joueur du mob
+		var los_q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, target_pos, 3)
+		los_q.exclude = [get_rid()]
+		if not space_state.intersect_ray(los_q).is_empty():
+			continue
+		best_dist = d
+		best_mob = node
+	return best_mob
+
+
+func _spawn_pistol_tracer(from_pos: Vector3, to_pos: Vector3) -> void:
+	var parent_node: Node = get_parent()
+	if parent_node == null:
+		return
+	var dist: float = from_pos.distance_to(to_pos)
+	if dist < 0.1:
+		return
+
+	var pivot: Node3D = Node3D.new()
+	pivot.top_level = true
+	parent_node.add_child(pivot)
+	var dir: Vector3 = (to_pos - from_pos) / dist
+	var safe_up: Vector3 = Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.96 else Vector3.RIGHT
+	pivot.look_at_from_position(from_pos, to_pos, safe_up)
+
+	var inst: MeshInstance3D = MeshInstance3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = 0.016
+	cyl.bottom_radius = 0.016
+	cyl.height = dist
+	cyl.radial_segments = 6
+	inst.mesh = cyl
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.88, 0.36)
+	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	inst.position = Vector3(0.0, 0.0, -dist * 0.5)
+	pivot.add_child(inst)
+
+	_shot_tracers.append({"node": pivot, "life": 0.08})
+
+
+func _update_shot_tracers(delta: float) -> void:
+	var idx: int = _shot_tracers.size() - 1
+	while idx >= 0:
+		var item: Dictionary = _shot_tracers[idx]
+		var life: float = float(item["life"]) - delta
+		item["life"] = life
+		if life <= 0.0:
+			var n: Node3D = item["node"] as Node3D
+			if is_instance_valid(n):
+				n.queue_free()
+			_shot_tracers.remove_at(idx)
+		idx -= 1
+
+
+func _build_third_person_weapon(holder: Node3D, weapon: WeaponData) -> void:
+	var parts: Dictionary = ToolModelLoader.instantiate_weapon(holder, weapon, false)
+	if bool(parts["is_glb"]):
+		_tp_weapon_muzzle = parts["muzzle"] as Node3D
+		match weapon.weapon_id:
+			"knife":
+				holder.basis = Basis.IDENTITY
+				holder.scale = Vector3.ONE * 1.15
+			"sword":
+				holder.basis = Basis(Vector3.RIGHT, deg_to_rad(-24.0))
+				holder.scale = Vector3.ONE * 0.92
+			_:
+				holder.basis = Basis.IDENTITY
+				holder.scale = Vector3.ONE * 1.15
+		return
+
+	_build_third_person_weapon_placeholder(holder, weapon)
+
+
+func _build_third_person_weapon_placeholder(holder: Node3D, weapon: WeaponData) -> void:
+	var root: Node3D = Node3D.new()
+	root.name = "VisualPlaceholder"
+	holder.add_child(root)
+
+	var mat_body: StandardMaterial3D = StandardMaterial3D.new()
+	mat_body.albedo_color = Color(0.16, 0.18, 0.21)
+	mat_body.metallic = 0.65
+	mat_body.roughness = 0.35
+
+	var mat_accent: StandardMaterial3D = StandardMaterial3D.new()
+	mat_accent.albedo_color = weapon.accent_color
+	mat_accent.roughness = 0.38
+
+	var inst: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	match weapon.weapon_id:
+		"knife":
+			box.size = Vector3(0.035, 0.055, 0.34)
+			inst.position = Vector3(0.0, 0.0, -0.15)
+		"sword":
+			box.size = Vector3(0.045, 0.075, 0.92)
+			inst.position = Vector3(0.0, 0.0, -0.44)
+		_:
+			box.size = Vector3(0.055, 0.14, 0.28)
+			inst.position = Vector3(0.0, 0.04, -0.12)
+	inst.mesh = box
+	inst.material_override = mat_body
+	root.add_child(inst)
+
+	var guard_inst: MeshInstance3D = MeshInstance3D.new()
+	var gbox: BoxMesh = BoxMesh.new()
+	gbox.size = Vector3(0.12 if weapon.weapon_id == "sword" else 0.07, 0.06, 0.05)
+	guard_inst.mesh = gbox
+	guard_inst.material_override = mat_accent
+	guard_inst.position = Vector3(0.0, 0.0, -0.04)
+	root.add_child(guard_inst)

@@ -1,27 +1,47 @@
 class_name LightingManager
 extends Node
 
-## Gère l'éclairage stylisé de surface (soleil chaud #FFF5E4, ambiance bleu-gris
-## pour déboucher les ombres), la transition progressive d'obscurité en profondeur,
+## Gère l'éclairage stylisé de surface (cycle Jour/Nuit fluide via DayNightManager),
+## la transition progressive d'obscurité en profondeur,
 ## et l'application dynamique des préréglages graphiques (Faible / Moyen / Élevé).
 
 const SURFACE_SUN_ENERGY: float = 1.35
+const SURFACE_SUN_COLOR: Color = Color(1.0, 0.9608, 0.8941)
+const NIGHT_SUN_ENERGY: float = 0.16
+const NIGHT_SUN_COLOR: Color = Color(0.42, 0.58, 0.88)
+
 const SURFACE_AMBIENT_ENERGY: float = 0.82
+const NIGHT_AMBIENT_ENERGY: float = 0.26
 const SURFACE_SKY_CONTRIBUTION: float = 0.52
+const NIGHT_SKY_CONTRIBUTION: float = 0.24
 const DEEP_AMBIENT_ENERGY: float = 0.065
+
 const SURFACE_AMBIENT_COLOR: Color = Color(0.58, 0.68, 0.80)
+const NIGHT_AMBIENT_COLOR: Color = Color(0.09, 0.13, 0.23)
 const DEEP_AMBIENT_COLOR: Color = Color(0.03, 0.048, 0.085)
+
 const SURFACE_FOG_COLOR: Color = Color(0.82, 0.87, 0.91)
+const NIGHT_FOG_COLOR: Color = Color(0.055, 0.078, 0.135)
 const DEEP_FOG_COLOR: Color = Color(0.018, 0.026, 0.05)
+
 const SURFACE_FOG_DENSITY: float = 0.0026
+const NIGHT_FOG_DENSITY: float = 0.0068
 const DEEP_FOG_DENSITY: float = 0.034
+
+const DAY_SKY_TOP: Color = Color(0.32, 0.62, 0.94)
+const DAY_SKY_HORIZON: Color = Color(0.88, 0.87, 0.82)
+const NIGHT_SKY_TOP: Color = Color(0.03, 0.05, 0.11)
+const NIGHT_SKY_HORIZON: Color = Color(0.08, 0.11, 0.20)
 
 var _world_env: WorldEnvironment
 var _env: Environment
+var _sky_mat: ProceduralSkyMaterial
 var _sun: DirectionalLight3D
 var _player: Node3D
 var _terrain: TerrainManager
+var _day_night: DayNightManager
 var _darkness: float = 0.0
+var _sun_base_yaw: float = -0.56
 
 
 func setup(world_env: WorldEnvironment, sun: DirectionalLight3D, player: Node3D, terrain: TerrainManager) -> void:
@@ -30,10 +50,23 @@ func setup(world_env: WorldEnvironment, sun: DirectionalLight3D, player: Node3D,
 	_player = player
 	_terrain = terrain
 
+	if _sun != null:
+		_sun_base_yaw = _sun.rotation.y
+
 	if _world_env != null and _world_env.environment != null:
 		_env = _world_env.environment.duplicate() as Environment
+		if _env.sky != null:
+			var sky_dup: Sky = _env.sky.duplicate() as Sky
+			if sky_dup.sky_material is ProceduralSkyMaterial:
+				_sky_mat = (sky_dup.sky_material as ProceduralSkyMaterial).duplicate() as ProceduralSkyMaterial
+				sky_dup.sky_material = _sky_mat
+			_env.sky = sky_dup
 		_world_env.environment = _env
 		apply_graphics_preset(GameSettings.graphics_quality)
+
+
+func set_day_night_manager(manager: DayNightManager) -> void:
+	_day_night = manager
 
 
 func get_darkness() -> float:
@@ -95,18 +128,36 @@ func _process(delta: float) -> void:
 	var target_darkness: float = clampf(maxf(depth_factor, roof_factor * clampf(depth * 0.45 + 0.35, 0.0, 1.0)), 0.0, 1.0)
 	_darkness = lerpf(_darkness, target_darkness, clampf(delta * 4.0, 0.0, 1.0))
 
-	_apply_lighting(_darkness)
+	var night_f: float = _day_night.get_night_factor() if _day_night != null else 0.0
+	_apply_lighting(_darkness, night_f)
 
 
-func _apply_lighting(d: float) -> void:
+func _apply_lighting(d: float, night_f: float) -> void:
+	var surf_sun_energy: float = lerpf(SURFACE_SUN_ENERGY, NIGHT_SUN_ENERGY, night_f)
+	var surf_sun_col: Color = SURFACE_SUN_COLOR.lerp(NIGHT_SUN_COLOR, night_f)
+	var surf_amb_col: Color = SURFACE_AMBIENT_COLOR.lerp(NIGHT_AMBIENT_COLOR, night_f)
+	var surf_amb_energy: float = lerpf(SURFACE_AMBIENT_ENERGY, NIGHT_AMBIENT_ENERGY, night_f)
+	var surf_sky_contrib: float = lerpf(SURFACE_SKY_CONTRIBUTION, NIGHT_SKY_CONTRIBUTION, night_f)
+	var surf_fog_col: Color = SURFACE_FOG_COLOR.lerp(NIGHT_FOG_COLOR, night_f)
+	var surf_fog_dens: float = lerpf(SURFACE_FOG_DENSITY, NIGHT_FOG_DENSITY, night_f)
+	var surf_bg_mult: float = lerpf(1.0, 0.22, night_f)
+
 	if _sun != null:
-		var sun_energy: float = lerpf(SURFACE_SUN_ENERGY, 0.0, clampf(d * 1.28, 0.0, 1.0))
+		var sun_energy: float = lerpf(surf_sun_energy, 0.0, clampf(d * 1.28, 0.0, 1.0))
 		_sun.light_energy = sun_energy
+		_sun.light_color = surf_sun_col
 		_sun.visible = sun_energy > 0.01
+		if _day_night != null:
+			_sun.rotation = Vector3(deg_to_rad(_day_night.get_sun_pitch_deg()), _sun_base_yaw, 0.0)
 
-	_env.ambient_light_sky_contribution = lerpf(SURFACE_SKY_CONTRIBUTION, 0.0, d)
-	_env.ambient_light_color = SURFACE_AMBIENT_COLOR.lerp(DEEP_AMBIENT_COLOR, d)
-	_env.ambient_light_energy = lerpf(SURFACE_AMBIENT_ENERGY, DEEP_AMBIENT_ENERGY, d)
-	_env.background_energy_multiplier = lerpf(1.0, 0.03, d)
-	_env.fog_light_color = SURFACE_FOG_COLOR.lerp(DEEP_FOG_COLOR, d)
-	_env.fog_density = lerpf(SURFACE_FOG_DENSITY, DEEP_FOG_DENSITY, d)
+	if _sky_mat != null:
+		_sky_mat.sky_top_color = DAY_SKY_TOP.lerp(NIGHT_SKY_TOP, night_f)
+		_sky_mat.sky_horizon_color = DAY_SKY_HORIZON.lerp(NIGHT_SKY_HORIZON, night_f)
+		_sky_mat.ground_horizon_color = DAY_SKY_HORIZON.lerp(NIGHT_SKY_HORIZON, night_f)
+
+	_env.ambient_light_sky_contribution = lerpf(surf_sky_contrib, 0.0, d)
+	_env.ambient_light_color = surf_amb_col.lerp(DEEP_AMBIENT_COLOR, d)
+	_env.ambient_light_energy = lerpf(surf_amb_energy, DEEP_AMBIENT_ENERGY, d)
+	_env.background_energy_multiplier = lerpf(surf_bg_mult, 0.03, d)
+	_env.fog_light_color = surf_fog_col.lerp(DEEP_FOG_COLOR, d)
+	_env.fog_density = lerpf(surf_fog_dens, DEEP_FOG_DENSITY, d)

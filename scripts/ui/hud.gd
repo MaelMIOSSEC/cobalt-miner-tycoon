@@ -130,6 +130,18 @@ var _pause_kpi_depth: Label
 var _pause_kpi_depth_sub: Label
 var _pause_session_time: Label
 
+# Éléments flottants Combat, Vie & Cycle Jour/Nuit (Moon Sweepers — sans panneau opaque)
+var _hp_label: Label
+var _hp_bar: ProgressBar
+var _hp_fill_style: StyleBoxFlat
+var _time_dot: ColorRect
+var _time_label: Label
+var _combat_alert_label: Label
+var _damage_flash_rect: ColorRect
+var _current_alert_level: int = 0
+var _current_alert_msg: String = ""
+var _alert_pulse_time: float = 0.0
+
 
 func _ready() -> void:
 	feedback_panel.visible = false
@@ -142,6 +154,7 @@ func _ready() -> void:
 	_build_hotbar_slots()
 	_build_keycap_pills()
 	_build_action_pill_keycaps()
+	_setup_combat_and_cycle_hud()
 	_setup_build_bar()
 	_build_pause_menu()
 
@@ -158,6 +171,12 @@ func _ready() -> void:
 	GameState.automation_changed.connect(_on_automation_changed)
 	GameState.equipment_changed.connect(_refresh_equipment)
 	GameSettings.settings_changed.connect(_sync_settings)
+	EventBus.player_health_changed.connect(_on_player_health_changed)
+	EventBus.player_damaged.connect(_on_player_damaged)
+	EventBus.weapon_state_changed.connect(_on_weapon_state_changed)
+	EventBus.time_of_day_updated.connect(_on_time_of_day_updated)
+	EventBus.guard_alert_changed.connect(_on_guard_alert_changed)
+	EventBus.combat_feedback.connect(_on_combat_feedback)
 
 	_sync_settings()
 	_on_money_changed(GameState.money)
@@ -418,6 +437,9 @@ func _build_keycap_pills() -> void:
 	_add_key_pill("torch", "F", "12/12")
 	_add_key_pill("lamp", "L", "Lampe")
 	_add_key_pill("dynamite", "G", "Dyn 0")
+	_add_key_pill("holster", "H", "Arme")
+	_add_key_pill("weapon_cycle", "C", "Changer")
+	_add_key_pill("day_night", "N", "Jour/Nuit")
 	_add_key_pill("recall", "R", "Rappel")
 	_add_key_pill("view", "V", "Vue")
 
@@ -816,6 +838,11 @@ func _process(delta: float) -> void:
 		_feedback_timer -= delta
 		if _feedback_timer <= 0.0:
 			feedback_panel.visible = false
+	if is_instance_valid(_combat_alert_label) and _combat_alert_label.visible and _current_alert_level > 0:
+		_alert_pulse_time += delta * 6.5
+		_combat_alert_label.modulate.a = 0.72 + 0.28 * absf(sin(_alert_pulse_time))
+	elif is_instance_valid(_combat_alert_label):
+		_combat_alert_label.modulate.a = 1.0
 
 
 func _estimate_passive_income_per_sec() -> int:
@@ -1052,15 +1079,24 @@ func _refresh_build_bar() -> void:
 
 
 func _refresh_equipment() -> void:
+	var active_weapon: WeaponData = GameState.get_active_weapon_data()
 	var eq_lv: int = maxi(1, GameState.get_tool_level(GameState.equipped_tool_tier))
 	var alloy_name: String = ToolTierData.get_alloy_name(eq_lv).to_upper()
-	tool_label.text = "%s  •  ALLIAGE %s (NIV. %d/3)" % [
-		GameState.get_tool_name().to_upper(),
-		alloy_name,
-		eq_lv,
-	]
+	if active_weapon != null:
+		tool_label.text = "%s  •  ARME ILLÉGALE ([H] RENGAINER)" % active_weapon.display_name.to_upper()
+		_style_floating_label(tool_label, UIPalette.URGENT_PINK, 2)
+		_set_key_pill_active("holster", true, UIPalette.URGENT_PINK)
+	else:
+		tool_label.text = "%s  •  ALLIAGE %s (NIV. %d/3)" % [
+			GameState.get_tool_name().to_upper(),
+			alloy_name,
+			eq_lv,
+		]
+		_style_floating_label(tool_label, UIPalette.GOLD, 2)
+		_set_key_pill_active("holster", false, UIPalette.TEXT_PRIMARY)
 	tier_label.text = "PALIER %d" % GameState.equipped_tool_tier
 	tier_bar.value = float(eq_lv) / float(ToolTierData.MAX_TOOL_LEVEL) * 100.0
+	_refresh_combat_alert_label()
 
 	# Met à jour la hotbar 5 cases :
 	# - Les cases non débloquées sont totalement vides (ni icône ni pastilles d'alliage)
@@ -1114,3 +1150,168 @@ func _refresh_equipment() -> void:
 
 	_on_fuel_changed(GameState.fuel, GameState.get_max_fuel())
 	_on_torches_changed(GameState.torches, GameState.get_max_torches())
+
+
+# ==============================================================================
+# HUD FLOTTANT COMBAT, VIE & CYCLE JOUR/NUIT (MINIMALISTE MOON SWEEPERS)
+# ==============================================================================
+
+func _setup_combat_and_cycle_hud() -> void:
+	var root_ctrl: Control = $Root
+
+	# Flash rouge très discret lors d'un dégât reçu
+	_damage_flash_rect = ColorRect.new()
+	_damage_flash_rect.name = "DamageFlash"
+	_damage_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_damage_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_damage_flash_rect.color = Color(0.92, 0.12, 0.10, 0.0)
+	root_ctrl.add_child(_damage_flash_rect)
+	root_ctrl.move_child(_damage_flash_rect, 0)
+
+	# Compteur & barre de PV flottants au-dessus de la hotbar (sans panneau opaque)
+	var hotbar_wrap: VBoxContainer = $Root/BottomBar/BottomLeftHUD/HotbarWrap
+	var hp_row: HBoxContainer = HBoxContainer.new()
+	hp_row.name = "HealthFloatingRow"
+	hp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_row.add_theme_constant_override("separation", 8)
+	hotbar_wrap.add_child(hp_row)
+	hotbar_wrap.move_child(hp_row, 0)
+
+	_hp_label = Label.new()
+	_hp_label.text = "100 / 100 PV"
+	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_label.add_theme_font_size_override("font_size", 11)
+	_style_floating_label(_hp_label, UIPalette.SUCCESS_SOFT, 2)
+	hp_row.add_child(_hp_label)
+
+	_hp_bar = ProgressBar.new()
+	_hp_bar.custom_minimum_size = Vector2(132.0, 7.0)
+	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_bar.max_value = 100.0
+	_hp_bar.value = 100.0
+	_hp_bar.show_percentage = false
+	var hp_bg: StyleBoxFlat = StyleBoxFlat.new()
+	hp_bg.bg_color = Color(0.08, 0.09, 0.11, 0.65)
+	hp_bg.set_corner_radius_all(999)
+	_hp_fill_style = UIStyle.make_bar_fill(UIPalette.SUCCESS, 999)
+	_hp_bar.add_theme_stylebox_override("background", hp_bg)
+	_hp_bar.add_theme_stylebox_override("fill", _hp_fill_style)
+	hp_row.add_child(_hp_bar)
+
+	# Indicateur compact Jour / Nuit intégré à la pilule de profondeur
+	var depth_row: HBoxContainer = $Root/TopLeftHUD/DepthPill/DepthRow
+	var sep_t: Label = Label.new()
+	sep_t.text = "•"
+	sep_t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sep_t.add_theme_font_size_override("font_size", 11)
+	sep_t.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	depth_row.add_child(sep_t)
+
+	_time_dot = ColorRect.new()
+	_time_dot.custom_minimum_size = Vector2(8.0, 8.0)
+	_time_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_time_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_time_dot.color = UIPalette.GOLD
+	depth_row.add_child(_time_dot)
+
+	_time_label = Label.new()
+	_time_label.text = "JOUR 08:38"
+	_time_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_time_label.add_theme_font_size_override("font_size", 11)
+	_time_label.add_theme_color_override("font_color", UIPalette.GOLD)
+	depth_row.add_child(_time_label)
+
+	# Indicateur flottant discret d'arme illégale / alerte garde ou mirador (sans fond opaque)
+	_combat_alert_label = Label.new()
+	_combat_alert_label.name = "CombatAlertFloatingLabel"
+	_combat_alert_label.visible = false
+	_combat_alert_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combat_alert_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_combat_alert_label.offset_left = -300.0
+	_combat_alert_label.offset_right = 300.0
+	_combat_alert_label.offset_top = 56.0
+	_combat_alert_label.offset_bottom = 82.0
+	_combat_alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combat_alert_label.add_theme_font_size_override("font_size", 13)
+	_style_floating_label(_combat_alert_label, UIPalette.AMBER, 2)
+	root_ctrl.add_child(_combat_alert_label)
+
+
+func _on_player_health_changed(current: float, maximum: float) -> void:
+	if not is_instance_valid(_hp_label) or not is_instance_valid(_hp_bar):
+		return
+	var cur_i: int = int(ceil(current))
+	var max_i: int = int(round(maximum))
+	_hp_label.text = "%d / %d PV" % [cur_i, max_i]
+	_hp_bar.max_value = maxf(1.0, maximum)
+	_hp_bar.value = current
+
+	var ratio: float = current / maxf(1.0, maximum)
+	if ratio <= 0.30:
+		_hp_fill_style.bg_color = UIPalette.URGENT
+		_style_floating_label(_hp_label, UIPalette.URGENT_PINK, 2)
+	elif ratio <= 0.60:
+		_hp_fill_style.bg_color = UIPalette.AMBER
+		_style_floating_label(_hp_label, UIPalette.GOLD, 2)
+	else:
+		_hp_fill_style.bg_color = UIPalette.SUCCESS
+		_style_floating_label(_hp_label, UIPalette.SUCCESS_SOFT, 2)
+
+
+func _on_player_damaged(_amount: float, _source: Node) -> void:
+	if not is_instance_valid(_damage_flash_rect):
+		return
+	_damage_flash_rect.color.a = 0.28
+	var tw: Tween = create_tween()
+	tw.tween_property(_damage_flash_rect, "color:a", 0.0, 0.32)
+
+
+func _on_weapon_state_changed(_weapon_data: WeaponData, _is_drawn: bool) -> void:
+	_refresh_equipment()
+
+
+func _on_time_of_day_updated(hour_24: float, is_night: bool) -> void:
+	if not is_instance_valid(_time_label) or not is_instance_valid(_time_dot):
+		return
+	var h: int = int(floor(hour_24)) % 24
+	var m: int = int(floor((hour_24 - floor(hour_24)) * 60.0)) % 60
+	var phase: String = "NUIT" if is_night else "JOUR"
+	_time_label.text = "%s %02d:%02d" % [phase, h, m]
+	var col: Color = UIPalette.COBALT_GLOW if is_night else UIPalette.GOLD
+	_time_label.add_theme_color_override("font_color", col)
+	_time_dot.color = col
+	_set_key_pill_active("day_night", is_night, UIPalette.COBALT_GLOW)
+
+
+func _on_guard_alert_changed(level: int, message: String) -> void:
+	_current_alert_level = level
+	_current_alert_msg = message
+	_refresh_combat_alert_label()
+
+
+func _on_combat_feedback(message: String, is_warning: bool) -> void:
+	if not visible:
+		return
+	show_feedback(message, is_warning, 2.8)
+
+
+func _refresh_combat_alert_label() -> void:
+	if not is_instance_valid(_combat_alert_label):
+		return
+	if _current_alert_level >= 2:
+		_combat_alert_label.text = "▲ %s" % _current_alert_msg
+		_style_floating_label(_combat_alert_label, UIPalette.URGENT_PINK, 2)
+		_combat_alert_label.visible = true
+	elif _current_alert_level == 1:
+		_combat_alert_label.text = "▲ %s" % _current_alert_msg
+		_style_floating_label(_combat_alert_label, UIPalette.HAZARD_ORANGE, 2)
+		_combat_alert_label.visible = true
+	elif GameState.has_illegal_weapon_visible():
+		var w: WeaponData = GameState.get_active_weapon_data()
+		var w_name: String = w.display_name.to_upper() if w != null else "ARME"
+		_combat_alert_label.text = "⚠ ARME ILLÉGALE VISIBLE : %s  •  [H] Rengainer" % w_name
+		_style_floating_label(_combat_alert_label, UIPalette.AMBER, 2)
+		_combat_alert_label.visible = true
+	else:
+		_combat_alert_label.visible = false

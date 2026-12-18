@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon_data"]
+
+[resource]
+script = ExtResource("1_weapon_data")
+weapon_id = "pistol"
+display_name = "Pistolet"
+weapon_type = 1
+damage = 34.0
+attack_range = 38.0
+attack_cooldown = 0.4
+cost = 850
+is_illegal = true
+description = "Arme de poing à tir tendu longue portée (Illégal face aux gardes)."
+accent_color = Color(0.9373, 0.2667, 0.2667, 1)
+model_path = "res://assets/models/weapons/pistol.glb"

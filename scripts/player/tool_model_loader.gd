@@ -1,11 +1,48 @@
 class_name ToolModelLoader
 extends RefCounted
 
-## Chargeur centralisé et mis en cache des modèles .glb d'outils (3 niveaux par outil),
-## avec résolution automatique des sous-nœuds animés ("Chisel", "Rotor", "Muzzle")
-## et repli sécurisé sur les générateurs procéduraux si un asset venait à manquer.
+## Chargeur centralisé et mis en cache des modèles .glb d'outils (3 niveaux par outil)
+## et d'armes, avec résolution automatique des sous-nœuds animés ("Chisel", "Rotor",
+## "Muzzle") et repli sécurisé si un asset venait à manquer.
 
 static var _scene_cache: Dictionary = {}
+
+
+static func instantiate_weapon(
+	parent: Node3D,
+	weapon: WeaponData,
+	disable_shadows: bool = false
+) -> Dictionary:
+	if weapon == null:
+		return {
+			"root": null,
+			"is_glb": false,
+			"muzzle": null,
+		}
+
+	var packed: PackedScene = _load_cached_scene(weapon.model_path)
+	if packed != null:
+		var instance: Node = packed.instantiate()
+		if instance is Node3D:
+			var root: Node3D = instance as Node3D
+			root.name = "WeaponSkin_%s" % weapon.weapon_id
+			parent.add_child(root)
+			if disable_shadows:
+				_disable_shadows_recursive(root)
+			var muzzle_node: Node3D = root.find_child("Muzzle", true, false) as Node3D
+			return {
+				"root": root,
+				"is_glb": true,
+				"muzzle": muzzle_node,
+			}
+		if is_instance_valid(instance):
+			instance.queue_free()
+
+	return {
+		"root": null,
+		"is_glb": false,
+		"muzzle": null,
+	}
 
 
 static func instantiate_tool(
