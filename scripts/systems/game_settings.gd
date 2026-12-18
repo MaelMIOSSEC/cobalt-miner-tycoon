@@ -98,21 +98,21 @@ func set_invert_y(inverted: bool) -> void:
 func get_camera_far() -> float:
 	match graphics_quality:
 		GraphicsQuality.LOW:
-			return 95.0
+			return 190.0
 		GraphicsQuality.HIGH:
-			return 220.0
+			return 340.0
 		_:
-			return 150.0
+			return 260.0
 
 
 func get_graphics_summary() -> String:
 	match graphics_quality:
 		GraphicsQuality.LOW:
-			return "Ombres 1024 (Très bas)  •  MSAA : Désactivé  •  SSAO : Non  •  Portée : 95 m"
+			return "Ombres 1024 (Très bas)  •  MSAA : Désactivé  •  SSAO : Non  •  Portée : 190 m"
 		GraphicsQuality.HIGH:
-			return "Ombres 4096 (Soft Medium)  •  MSAA : 2x  •  SSAO : Activé  •  Portée : 220 m"
+			return "Ombres 4096 (Soft Medium)  •  MSAA : 2x  •  SSAO : Activé  •  Portée : 340 m"
 		_:
-			return "Ombres 2048 (Soft Low)  •  MSAA : 2x  •  SSAO : Non  •  Portée : 150 m"
+			return "Ombres 2048 (Soft Low)  •  MSAA : 2x  •  SSAO : Non  •  Portée : 260 m"
 
 
 func reset_to_defaults() -> void:

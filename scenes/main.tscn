@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/terrain/terrain_manager.gd" id="2_terrain"]
@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/how_to_play_modal.tscn" id="13_htp"]
 [ext_resource type="Script" path="res://scripts/world/menu_miner_avatar.gd" id="14_miner_avatar"]
 [ext_resource type="Script" path="res://scripts/world/perimeter_enclosure.gd" id="15_enclosure"]
+[ext_resource type="PackedScene" path="res://scenes/world/safe_zone_cabin.tscn" id="16_cabin"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_day"]
 sky_top_color = Color(0.32, 0.62, 0.94, 1)
@@ -47,7 +48,7 @@ glow_intensity = 0.28
 glow_bloom = 0.08
 fog_enabled = true
 fog_light_color = Color(0.82, 0.87, 0.91, 1)
-fog_density = 0.0026
+fog_density = 0.0014
 adjustment_enabled = true
 adjustment_brightness = 1.02
 adjustment_contrast = 1.04
@@ -92,6 +93,8 @@ script = ExtResource("8_spawner")
 [node name="Drones" type="Node3D" parent="."]
 
 [node name="JailerChute" parent="." instance=ExtResource("4_chute")]
+
+[node name="SafeZoneCabin" parent="." instance=ExtResource("16_cabin")]
 
 [node name="Player" parent="." instance=ExtResource("5_player")]
 

@@ -1,9 +1,10 @@
 class_name MainWorld
 extends Node3D
 
-## Scène principale : orchestre la plaine Marching Cubes (108x108 m), les murs
-## d'enceinte monumentaux, la Trémie Murale des Geôliers, la forêt, les minerais,
-## l'éclairage, le joueur, l'écran d'accueil, le HUD, la boutique et les modales.
+## Scène principale : orchestre la plaine Marching Cubes (180x180 m), les murs
+## d'enceinte et le dôme monolithique en verre, la Trémie Murale des Geôliers (Nord),
+## la Cabane de refuge / Safe Zone (Sud), la forêt, les minerais, l'éclairage,
+## le joueur, l'écran d'accueil, le HUD, la boutique et les modales.
 
 const MINING_ROBOT_SCENE: PackedScene = preload("res://scenes/entities/mining_robot.tscn")
 const AUTOMATION_MANAGER_SCRIPT: Script = preload("res://scripts/systems/automation_manager.gd")
@@ -21,6 +22,7 @@ const CONFIRM_QUIT_MODAL_SCRIPT: Script = preload("res://scripts/ui/confirm_quit
 @onready var entities_container: Node3D = $Entities
 @onready var drones_container: Node3D = $Drones
 @onready var jailer_chute: JailerChute = $JailerChute
+@onready var safe_zone_cabin: SafeZoneCabin = $SafeZoneCabin
 @onready var player: PlayerController = $Player
 @onready var menu_miner_avatar: MenuMinerAvatar = $MenuMinerAvatar
 @onready var menu_camera: Camera3D = $MenuCamera
@@ -32,6 +34,7 @@ const CONFIRM_QUIT_MODAL_SCRIPT: Script = preload("res://scripts/ui/confirm_quit
 @onready var how_to_play_modal: HowToPlayModal = $HowToPlayModal
 
 var _current_target_prompt: String = ""
+var _current_cabin_prompt: String = ""
 var _active_robots: Array[MiningRobot] = []
 var _automation_manager: Node3D
 var _build_controller: Node3D
@@ -55,6 +58,15 @@ func _ready() -> void:
 
 	# Encastre la Trémie Murale des Geôliers au centre du mur d'enceinte Nord
 	jailer_chute.position = Vector3(GameConfig.CHUTE_POSITION.x, perimeter_y, GameConfig.CHUTE_POSITION.z)
+
+	# Place la Cabane de refuge (Safe Zone) dans l'angle Sud-Est, posée proprement
+	# au-dessus de la terrasse plate (CABIN_TERRACE_Y + CABIN_BASE_Y_OFFSET) et orientée vers le centre
+	safe_zone_cabin.position = Vector3(
+		GameConfig.CABIN_POSITION.x,
+		GameConfig.CABIN_TERRACE_Y + GameConfig.CABIN_BASE_Y_OFFSET,
+		GameConfig.CABIN_POSITION.z
+	)
+	safe_zone_cabin.rotation.y = GameConfig.CABIN_YAW
 
 	# Place l'avatar du mineur sur le parvis devant la Trémie (cadré dans les 2/3 droits du menu)
 	var miner_x: float = GameConfig.CHUTE_POSITION.x + 1.55
@@ -129,6 +141,10 @@ func _ready() -> void:
 	jailer_chute.recharge_zone_entered.connect(_on_recharge_zone_entered)
 	jailer_chute.delivery_terminal_requested.connect(_open_delivery_terminal)
 
+	safe_zone_cabin.player_entered_safe_zone.connect(_on_safe_zone_entered)
+	safe_zone_cabin.player_exited_safe_zone.connect(_on_safe_zone_exited)
+	safe_zone_cabin.cabin_feedback.connect(_on_feedback)
+
 	shop_ui.shop_closed.connect(_on_shop_closed)
 	shop_ui.transaction_feedback.connect(_on_shop_transaction)
 	shop_ui.sale_completed.connect(_on_sale_completed)
@@ -185,6 +201,7 @@ func _is_any_menu_open() -> bool:
 		or stats_modal.visible
 		or settings_modal.visible
 		or how_to_play_modal.visible
+		or (is_instance_valid(_confirm_quit_modal) and _confirm_quit_modal.visible)
 	)
 
 
@@ -217,8 +234,22 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_security_manager):
 		_security_manager.set_paused(sim_paused)
 
-	var is_recharging: bool = player.jetpack.update_recharge(delta, jailer_chute.is_player_in_recharge_zone)
+	var in_recharge: bool = jailer_chute.is_player_in_recharge_zone or safe_zone_cabin.is_player_inside
+	var is_recharging: bool = player.jetpack.update_recharge(delta, in_recharge)
 	hud.set_recharging(is_recharging)
+
+	var near_hearth: bool = safe_zone_cabin.is_player_near_hearth(player.global_position)
+	GameState.update_safe_zone_recovery(delta, safe_zone_cabin.is_player_inside, near_hearth)
+	hud.update_refuge_indicator(player.global_position, player.camera, safe_zone_cabin.get_beacon_world_position())
+
+	# Met à jour l'invite contextuelle [E] des postes interactifs de la cabane (coffre / ravitaillement / poêle)
+	var new_cabin_prompt: String = ""
+	if safe_zone_cabin.is_player_inside and not player.is_ui_open and player.is_mouse_captured():
+		var cam_fwd: Vector3 = -player.camera.global_transform.basis.z
+		new_cabin_prompt = safe_zone_cabin.get_interaction_prompt(player.global_position, cam_fwd)
+	if new_cabin_prompt != _current_cabin_prompt:
+		_current_cabin_prompt = new_cabin_prompt
+		_refresh_prompt()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -229,9 +260,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_day_night_manager.toggle_day_night_instant()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("interact") and jailer_chute.is_player_in_zone and player.is_mouse_captured():
-		jailer_chute.interact()
-		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("interact") and player.is_mouse_captured():
+		if jailer_chute.is_player_in_zone:
+			jailer_chute.interact()
+			get_viewport().set_input_as_handled()
+		elif safe_zone_cabin.is_player_inside:
+			var cam_fwd: Vector3 = -player.camera.global_transform.basis.z
+			if safe_zone_cabin.interact(player.global_position, cam_fwd):
+				_current_cabin_prompt = safe_zone_cabin.get_interaction_prompt(player.global_position, cam_fwd)
+				_refresh_prompt()
+				get_viewport().set_input_as_handled()
 	elif event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.pressed and not kev.echo and kev.keycode == KEY_TAB and player.is_mouse_captured():
@@ -485,6 +523,8 @@ func _refresh_prompt() -> void:
 		return
 	if not _current_target_prompt.is_empty():
 		hud.set_interact_prompt(_current_target_prompt)
+	elif not _current_cabin_prompt.is_empty():
+		hud.set_interact_prompt(_current_cabin_prompt)
 	elif jailer_chute.is_player_in_zone:
 		hud.set_interact_prompt("[E] Sas de livraison des Geôliers (Vente & Terminal)")
 	else:
@@ -532,6 +572,22 @@ func _on_mob_killed(_mob: Node, _killer: Node) -> void:
 	if _in_main_menu:
 		return
 	hud.show_feedback("Créature nocturne éliminée !", false, 1.8)
+
+
+func _on_safe_zone_entered() -> void:
+	hud.set_in_safe_zone(true)
+	if not _in_main_menu:
+		var refilled_torches: bool = GameState.refill_torches()
+		if refilled_torches:
+			hud.show_feedback("Zone sécurisée — Refuge (Torches rechargées à %d/%d & recharge jetpack)" % [GameState.torches, GameState.get_max_torches()], false, 2.8)
+		else:
+			hud.show_feedback("Zone sécurisée — Refuge (Coffre, Ravitaillement & Poêle [E])", false, 2.6)
+
+
+func _on_safe_zone_exited() -> void:
+	_current_cabin_prompt = ""
+	hud.set_in_safe_zone(false)
+	_refresh_prompt()
 
 
 func _on_robots_changed(_active_count: int, _max_count: int, _total_earnings: int) -> void:

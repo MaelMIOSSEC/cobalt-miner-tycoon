@@ -115,6 +115,19 @@ var _build_hint_label: Label
 var _build_mode_active: bool = false
 var _build_selected_piece: int = -1
 
+# Refuge / Safe Zone minimalist HUD indicator & floating 3D beacon label
+var _refuge_wrap: CenterContainer
+var _refuge_pill: PanelContainer
+var _refuge_arrow_label: Label
+var _refuge_text_label: Label
+var _refuge_outside_style: StyleBoxFlat
+var _refuge_safe_style: StyleBoxFlat
+var _refuge_world_marker: Label
+var _rest_buff_wrap: CenterContainer
+var _rest_buff_pill: PanelContainer
+var _rest_buff_label: Label
+var _in_safe_zone: bool = false
+
 # Pause sidebar & status card dynamic refs
 var _pause_nav_items: Array[MenuNavItem] = []
 var _pause_freedom_pct: Label
@@ -156,6 +169,7 @@ func _ready() -> void:
 	_build_action_pill_keycaps()
 	_setup_combat_and_cycle_hud()
 	_setup_build_bar()
+	_setup_refuge_indicator()
 	_build_pause_menu()
 
 	pause_sidebar.resized.connect(_sync_pause_shader_size)
@@ -169,6 +183,7 @@ func _ready() -> void:
 	GameState.dynamite_changed.connect(_on_dynamite_changed)
 	GameState.robots_changed.connect(_on_robots_changed)
 	GameState.automation_changed.connect(_on_automation_changed)
+	GameState.warmth_buff_changed.connect(_on_warmth_buff_changed)
 	GameState.equipment_changed.connect(_refresh_equipment)
 	GameSettings.settings_changed.connect(_sync_settings)
 	EventBus.player_health_changed.connect(_on_player_health_changed)
@@ -514,6 +529,97 @@ func _setup_build_bar() -> void:
 	_style_floating_label(_build_hint_label, UIPalette.TEXT_SECONDARY, 2)
 	_build_hint_label.text = "[Clic G] Poser (Snap auto)  •  [T / Molette] Tourner 90°  •  [X / Clic D] Démonter  •  [B] Quitter"
 	vbox.add_child(_build_hint_label)
+
+
+func _setup_refuge_indicator() -> void:
+	var root_ctrl: Control = $Root
+
+	_refuge_outside_style = UIStyle.make_pill_box(
+		UIPalette.HUD_PILL_BG,
+		Color(0.9608, 0.6196, 0.0431, 0.44),
+		12,
+		4,
+		999
+	)
+	_refuge_safe_style = UIStyle.make_pill_box(
+		Color(0.062, 0.165, 0.106, 0.86),
+		Color(0.1333, 0.7725, 0.3686, 0.72),
+		13,
+		4,
+		999
+	)
+
+	_refuge_wrap = CenterContainer.new()
+	_refuge_wrap.name = "RefugeIndicatorWrap"
+	_refuge_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_refuge_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_refuge_wrap.offset_left = -160.0
+	_refuge_wrap.offset_right = 160.0
+	_refuge_wrap.offset_top = 52.0
+	_refuge_wrap.offset_bottom = 80.0
+	root_ctrl.add_child(_refuge_wrap)
+
+	_refuge_pill = PanelContainer.new()
+	_refuge_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_refuge_pill.add_theme_stylebox_override("panel", _refuge_outside_style)
+	_refuge_wrap.add_child(_refuge_pill)
+
+	var hbox: HBoxContainer = HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 6)
+	_refuge_pill.add_child(hbox)
+
+	_refuge_arrow_label = Label.new()
+	_refuge_arrow_label.text = "↑"
+	_refuge_arrow_label.add_theme_font_size_override("font_size", 12)
+	_refuge_arrow_label.add_theme_color_override("font_color", UIPalette.GOLD)
+	_refuge_arrow_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(_refuge_arrow_label)
+
+	_refuge_text_label = Label.new()
+	_refuge_text_label.text = "REFUGE  •  -- m"
+	_refuge_text_label.add_theme_font_size_override("font_size", 10)
+	_refuge_text_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	_refuge_text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(_refuge_text_label)
+
+	# Repère flottant ultra-discret (sans cadre opaque) au-dessus de la balise 3D de la cabane
+	_refuge_world_marker = Label.new()
+	_refuge_world_marker.name = "RefugeWorldMarker"
+	_refuge_world_marker.text = "◆ REFUGE"
+	_refuge_world_marker.visible = false
+	_refuge_world_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_refuge_world_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_refuge_world_marker.add_theme_font_size_override("font_size", 11)
+	_style_floating_label(_refuge_world_marker, UIPalette.GOLD, 2)
+	root_ctrl.add_child(_refuge_world_marker)
+
+	# Pilule discrète du bonus de chaleur / repos (s'affiche uniquement tant que le bonus est actif)
+	_rest_buff_wrap = CenterContainer.new()
+	_rest_buff_wrap.name = "RestBuffWrap"
+	_rest_buff_wrap.visible = false
+	_rest_buff_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rest_buff_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_rest_buff_wrap.offset_left = -180.0
+	_rest_buff_wrap.offset_right = 180.0
+	_rest_buff_wrap.offset_top = 82.0
+	_rest_buff_wrap.offset_bottom = 106.0
+	root_ctrl.add_child(_rest_buff_wrap)
+
+	_rest_buff_pill = PanelContainer.new()
+	_rest_buff_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rest_buff_pill.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_pill_box(Color(0.18, 0.11, 0.05, 0.84), Color(0.9843, 0.7490, 0.1412, 0.58), 11, 3, 999)
+	)
+	_rest_buff_wrap.add_child(_rest_buff_pill)
+
+	_rest_buff_label = Label.new()
+	_rest_buff_label.text = "REPOSÉ  •  02:00  (+15 %)"
+	_rest_buff_label.add_theme_font_size_override("font_size", 10)
+	_rest_buff_label.add_theme_color_override("font_color", UIPalette.GOLD)
+	_rest_buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rest_buff_pill.add_child(_rest_buff_label)
 
 
 # ==============================================================================
@@ -894,6 +1000,92 @@ func set_recharging(active: bool) -> void:
 		_update_fuel_bar_color(GameState.fuel, GameState.get_max_fuel())
 
 
+func set_in_safe_zone(inside: bool) -> void:
+	_in_safe_zone = inside
+	if _refuge_pill == null:
+		return
+	if inside:
+		_refuge_pill.add_theme_stylebox_override("panel", _refuge_safe_style)
+		_refuge_arrow_label.text = "●"
+		_refuge_arrow_label.add_theme_color_override("font_color", UIPalette.SUCCESS)
+		_refuge_text_label.text = "ZONE SÉCURISÉE  •  REFUGE"
+		_refuge_text_label.add_theme_color_override("font_color", UIPalette.SUCCESS_SOFT)
+		if _refuge_world_marker != null:
+			_refuge_world_marker.visible = false
+	else:
+		_refuge_pill.add_theme_stylebox_override("panel", _refuge_outside_style)
+		_refuge_arrow_label.add_theme_color_override("font_color", UIPalette.GOLD)
+		_refuge_text_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+
+
+func _on_warmth_buff_changed(remaining: float, _max_sec: float) -> void:
+	if _rest_buff_wrap == null or _rest_buff_label == null:
+		return
+	var active: bool = remaining > 0.5
+	_rest_buff_wrap.visible = active
+	if active:
+		var total_s: int = int(ceil(remaining))
+		var mins: int = floori(float(total_s) / 60.0)
+		var secs: int = total_s % 60
+		_rest_buff_label.text = "CHALEUR DU POÊLE  •  %02d:%02d  (+15 %% vitesse/minage)" % [mins, secs]
+
+
+func update_refuge_indicator(player_pos: Vector3, camera: Camera3D, beacon_world: Vector3) -> void:
+	if _refuge_pill == null or camera == null:
+		return
+	if _in_safe_zone:
+		if _refuge_world_marker != null:
+			_refuge_world_marker.visible = false
+		return
+
+	var to_beacon: Vector3 = beacon_world - player_pos
+	var dist_m: float = to_beacon.length()
+	var dir_xz: Vector2 = Vector2(to_beacon.x, to_beacon.z)
+	var cam_fwd_3d: Vector3 = -camera.global_transform.basis.z
+	var cam_right_3d: Vector3 = camera.global_transform.basis.x
+	var fwd_xz: Vector2 = Vector2(cam_fwd_3d.x, cam_fwd_3d.z)
+	var right_xz: Vector2 = Vector2(cam_right_3d.x, cam_right_3d.z)
+
+	var arrow: String = "↑"
+	if dir_xz.length_squared() > 0.01 and fwd_xz.length_squared() > 0.0001:
+		dir_xz = dir_xz.normalized()
+		fwd_xz = fwd_xz.normalized()
+		right_xz = right_xz.normalized()
+		var rel_angle: float = atan2(right_xz.dot(dir_xz), fwd_xz.dot(dir_xz))
+		# 8 secteurs de 45° (0 = devant, +PI/2 = droite, PI = derrière, -PI/2 = gauche)
+		var sector: int = posmod(int(round(rel_angle / (PI * 0.25))), 8)
+		var arrows: Array[String] = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"]
+		arrow = arrows[sector]
+
+	_refuge_arrow_label.text = arrow
+	_refuge_text_label.text = "REFUGE  •  %d m" % int(round(dist_m))
+
+	# Repère flottant discret au-dessus de la cabane lorsqu'elle est dans le champ de vision à moyenne/longue portée
+	if _refuge_world_marker != null:
+		var show_world: bool = (
+			not pause_overlay.visible
+			and dist_m > 16.0
+			and not camera.is_position_behind(beacon_world)
+		)
+		if show_world:
+			var screen_pos: Vector2 = camera.unproject_position(beacon_world)
+			var vp_size: Vector2 = get_viewport().get_visible_rect().size
+			var in_bounds: bool = (
+				screen_pos.x > 48.0 and screen_pos.x < vp_size.x - 48.0
+				and screen_pos.y > 76.0 and screen_pos.y < vp_size.y - 120.0
+			)
+			if in_bounds:
+				_refuge_world_marker.visible = true
+				_refuge_world_marker.text = "◆ %d m" % int(round(dist_m))
+				var sz: Vector2 = _refuge_world_marker.get_combined_minimum_size()
+				_refuge_world_marker.position = Vector2(screen_pos.x - sz.x * 0.5, screen_pos.y - sz.y - 6.0)
+				_refuge_world_marker.modulate.a = clampf((dist_m - 16.0) / 14.0, 0.0, 0.88)
+			else:
+				_refuge_world_marker.visible = false
+		else:
+			_refuge_world_marker.visible = false
+
+
 func set_recall_progress(ratio: float) -> void:
 	var active: bool = ratio > 0.01
 	recall_panel.visible = active
@@ -1230,8 +1422,8 @@ func _setup_combat_and_cycle_hud() -> void:
 	_combat_alert_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_combat_alert_label.offset_left = -300.0
 	_combat_alert_label.offset_right = 300.0
-	_combat_alert_label.offset_top = 56.0
-	_combat_alert_label.offset_bottom = 82.0
+	_combat_alert_label.offset_top = 112.0
+	_combat_alert_label.offset_bottom = 138.0
 	_combat_alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_combat_alert_label.add_theme_font_size_override("font_size", 13)
 	_style_floating_label(_combat_alert_label, UIPalette.AMBER, 2)

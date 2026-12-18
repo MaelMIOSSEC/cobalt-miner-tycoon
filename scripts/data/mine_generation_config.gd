@@ -15,15 +15,15 @@ enum MaterialMode {
 @export var world_seed: int = 42731
 @export_range(8, 24, 1) var chunk_size: int = 12
 @export_range(0.25, 2.0, 0.05) var voxel_size: float = 0.75
-@export var chunk_min: Vector3i = Vector3i(-6, -9, -6)
-@export var chunk_max: Vector3i = Vector3i(5, 0, 5)
+@export var chunk_min: Vector3i = Vector3i(-10, -9, -10)
+@export var chunk_max: Vector3i = Vector3i(9, 0, 9)
 @export var iso_level: float = 0.0
 @export var density_min: float = -2.0
 @export var density_max: float = 2.0
 
 @export_group("Surface & Enclos")
-@export var enclosure_half_extent: float = 51.0
-@export var playable_half_extent: float = 49.4
+@export var enclosure_half_extent: float = 87.0
+@export var playable_half_extent: float = 85.4
 @export var bedrock_y: float = -78.0
 @export var surface_base_height: float = 2.05
 @export var surface_min_height: float = 0.75
@@ -33,7 +33,7 @@ enum MaterialMode {
 @export var surface_main_frequency: float = 0.028
 @export var surface_detail_frequency: float = 0.095
 @export var wall_level_height: float = 1.65
-@export var chute_forecourt_center: Vector3 = Vector3(0.0, 0.0, -45.5)
+@export var chute_forecourt_center: Vector3 = Vector3(0.0, 0.0, -81.5)
 @export var chute_flat_radius: float = 9.0
 @export var chute_blend_radius: float = 16.5
 @export var chute_protected_radius: float = 7.2
@@ -53,7 +53,7 @@ enum MaterialMode {
 @export var cave_full_depth_below_surface: float = 12.0
 @export var cave_bedrock_margin: float = 5.5
 @export var cave_wall_margin: float = 5.5
-@export_range(4, 32, 1) var cave_system_count: int = 16
+@export_range(4, 64, 1) var cave_system_count: int = 36
 @export_range(0.0, 1.0, 0.05) var cave_hub_room_chance: float = 0.35
 @export_range(2.0, 5.5, 0.1) var cave_hub_min_radius: float = 2.8
 @export_range(2.5, 7.0, 0.1) var cave_hub_max_radius: float = 4.2

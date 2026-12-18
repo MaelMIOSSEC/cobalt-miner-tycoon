@@ -261,8 +261,8 @@ func find_nearest_cave_point(origin: Vector3, max_radius: float = 34.0) -> Vecto
 
 
 func _generate_initial_surface() -> void:
-	# Génère uniquement la couche de surface au démarrage :
-	# les chunks souterrains sont instanciés paresseusement au minage
+	# Génère uniquement la couche de surface au démarrage (400 chunks 180x180 m) :
+	# les chunks souterrains sont instanciés paresseusement au minage / streaming grottes
 	# pour garantir un démarrage rapide et 60 FPS sur GPU intégré (Intel UHD).
 	var surf_cy: int = config.initial_surface_chunk_y
 	for cx: int in range(config.chunk_min.x, config.chunk_max.x + 1):

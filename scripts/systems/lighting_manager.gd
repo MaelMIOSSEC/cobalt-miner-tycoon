@@ -23,8 +23,7 @@ const DEEP_AMBIENT_COLOR: Color = Color(0.03, 0.048, 0.085)
 const SURFACE_FOG_COLOR: Color = Color(0.82, 0.87, 0.91)
 const NIGHT_FOG_COLOR: Color = Color(0.055, 0.078, 0.135)
 const DEEP_FOG_COLOR: Color = Color(0.018, 0.026, 0.05)
-
-const SURFACE_FOG_DENSITY: float = 0.0026
+const SURFACE_FOG_DENSITY: float = 0.0014
 const NIGHT_FOG_DENSITY: float = 0.0068
 const DEEP_FOG_DENSITY: float = 0.034
 
