@@ -139,7 +139,38 @@ func _ready() -> void:
 	_enter_main_menu()
 
 
+func _notification(what: int) -> void:
+	if what == MainLoop.NOTIFICATION_APPLICATION_FOCUS_IN or what == Node.NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		if is_node_ready() and _is_any_menu_open():
+			_ensure_menu_cursor_visible()
+			_ensure_menu_cursor_visible.call_deferred()
+	elif what == MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT or what == Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if is_node_ready() and not _is_any_menu_open() and player.is_mouse_captured():
+			player.set_mouse_captured(false)
+
+
+func _is_any_menu_open() -> bool:
+	return (
+		_in_main_menu
+		or player.is_ui_open
+		or hud.pause_overlay.visible
+		or shop_ui.visible
+		or stats_modal.visible
+		or settings_modal.visible
+		or how_to_play_modal.visible
+	)
+
+
+func _ensure_menu_cursor_visible() -> void:
+	if _is_any_menu_open():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		DisplayServer.cursor_set_shape(DisplayServer.CURSOR_ARROW)
+
+
 func _process(delta: float) -> void:
+	if _is_any_menu_open() and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		_ensure_menu_cursor_visible()
+
 	if _in_main_menu:
 		_update_menu_camera(delta)
 		return
@@ -266,10 +297,12 @@ func _on_shared_modal_closed() -> void:
 	_modal_return_target = ""
 	if target == "pause" and not _in_main_menu:
 		player.is_ui_open = false
+		player.set_mouse_captured(false)
 		hud.set_pause_visible(true)
 	elif _in_main_menu:
 		main_menu.set_input_locked(false)
 		main_menu.refresh_state()
+		_ensure_menu_cursor_visible.call_deferred()
 
 
 func _on_quit_requested() -> void:
@@ -283,6 +316,8 @@ func _apply_graphics_to_world() -> void:
 		player.camera.far = far_dist
 	if menu_camera != null:
 		menu_camera.far = far_dist
+	if _is_any_menu_open():
+		_ensure_menu_cursor_visible.call_deferred()
 
 
 func _get_surface_spawn_pos() -> Vector3:

@@ -13,7 +13,7 @@ uniform vec3 grass_dry_color : source_color = vec3(0.32, 0.35, 0.20);
 uniform vec3 grass_slope_color : source_color = vec3(0.21, 0.25, 0.15);
 uniform vec3 packed_dirt_color : source_color = vec3(0.30, 0.24, 0.18);
 uniform vec3 damp_soil_color : source_color = vec3(0.22, 0.17, 0.13);
-uniform vec3 dark_rock_color : source_color = vec3(0.20, 0.21, 0.23);
+uniform vec3 dark_rock_color : source_color = vec3(0.118, 0.125, 0.141);
 
 uniform float grass_min_y = 0.8;
 uniform float grass_max_y = 5.4;
@@ -85,7 +85,7 @@ void fragment() {
 	vec3 dirt_col = mix(dirt_base, COLOR.rgb, gravel_hint * 0.55);
 	dirt_col *= 1.0 + (fine_n - 0.5) * 0.07;
 
-	// 3. Strates géologiques souterraines (calcaire, granit, basalte) adoucies et réalistes
+	// 3. Strates géologiques souterraines (calcaire, roche ardoise #1E2024, basalte) naturelles et sans taches
 	vec3 strata_rock = mix(COLOR.rgb, dark_rock_color, 0.16);
 	float strata_band = value_noise_2d(vec2(world_pos.x * 0.25 + world_pos.z * 0.25, world_pos.y * 1.4));
 	vec3 deep_rock_col = strata_rock * (0.92 + strata_band * 0.14 + (fine_n - 0.5) * 0.06);
