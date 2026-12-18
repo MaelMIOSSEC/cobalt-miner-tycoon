@@ -250,9 +250,10 @@ func _physics_process(delta: float) -> void:
 		var move_dir: Vector3 = (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
 
 		var accel: float = 16.0 if is_on_floor() else (9.5 if jetpack_active else 6.0)
+		var walk_speed: float = GameConfig.PLAYER_WALK_SPEED * GameState.get_rest_speed_multiplier()
 		if move_dir != Vector3.ZERO:
-			velocity.x = lerpf(velocity.x, move_dir.x * GameConfig.PLAYER_WALK_SPEED, clampf(accel * delta, 0.0, 1.0))
-			velocity.z = lerpf(velocity.z, move_dir.z * GameConfig.PLAYER_WALK_SPEED, clampf(accel * delta, 0.0, 1.0))
+			velocity.x = lerpf(velocity.x, move_dir.x * walk_speed, clampf(accel * delta, 0.0, 1.0))
+			velocity.z = lerpf(velocity.z, move_dir.z * walk_speed, clampf(accel * delta, 0.0, 1.0))
 		else:
 			var decel: float = 14.0 if is_on_floor() else 3.0
 			velocity.x = lerpf(velocity.x, 0.0, clampf(decel * delta, 0.0, 1.0))

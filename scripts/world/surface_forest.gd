@@ -10,8 +10,8 @@ extends Node3D
 const TREE_MESH_BUILDER: Script = preload("res://scripts/world/tree_mesh_builder.gd")
 const NATURE_PROP_BUILDER: Script = preload("res://scripts/world/nature_prop_mesh_builder.gd")
 
-const ROCK_COUNT: int = 36
-const BUSH_COUNT: int = 64
+const ROCK_COUNT: int = 96
+const BUSH_COUNT: int = 160
 
 var _terrain: TerrainManager
 var _trees: Array[Dictionary] = []
@@ -60,6 +60,7 @@ func _spawn_trees() -> void:
 	var max_attempts: int = GameConfig.FOREST_TREE_COUNT * 14
 	var limit: float = GameConfig.ENCLOSURE_HALF_EXTENT - 4.2
 	var chute_xz: Vector2 = Vector2(GameConfig.CHUTE_FORECOURT_CENTER.x, GameConfig.CHUTE_FORECOURT_CENTER.z)
+	var cabin_xz: Vector2 = Vector2(GameConfig.CABIN_POSITION.x, GameConfig.CABIN_POSITION.z)
 
 	while placed_positions.size() < GameConfig.FOREST_TREE_COUNT and attempts < max_attempts:
 		attempts += 1
@@ -69,6 +70,10 @@ func _spawn_trees() -> void:
 
 		# Évite le parvis de la Trémie Murale des Geôliers
 		if pos_xz.distance_to(chute_xz) < GameConfig.CHUTE_FLAT_RADIUS + 2.8:
+			continue
+
+		# Évite l'emprise de la Cabane de refuge (angle Sud-Est) et son couloir d'accès vers le centre
+		if _is_in_cabin_clearance(pos_xz, cabin_xz, GameConfig.CABIN_FLAT_RADIUS + 3.2, 6.2, 20.0):
 			continue
 
 		# Évite la clairière centrale et la zone de départ
@@ -110,6 +115,7 @@ func _spawn_decorative_boulders() -> void:
 	rng.seed = GameConfig.WORLD_SEED + 999
 	var limit: float = GameConfig.ENCLOSURE_HALF_EXTENT - 3.6
 	var chute_xz: Vector2 = Vector2(GameConfig.CHUTE_FORECOURT_CENTER.x, GameConfig.CHUTE_FORECOURT_CENTER.z)
+	var cabin_xz: Vector2 = Vector2(GameConfig.CABIN_POSITION.x, GameConfig.CABIN_POSITION.z)
 
 	var spawned: int = 0
 	var attempts: int = 0
@@ -119,6 +125,8 @@ func _spawn_decorative_boulders() -> void:
 		var z: float = rng.randf_range(-limit, limit)
 		var pos_xz: Vector2 = Vector2(x, z)
 		if pos_xz.distance_to(chute_xz) < GameConfig.CHUTE_FLAT_RADIUS + 2.2:
+			continue
+		if _is_in_cabin_clearance(pos_xz, cabin_xz, GameConfig.CABIN_FLAT_RADIUS + 2.2, 5.0, 16.0):
 			continue
 		if pos_xz.distance_to(GameConfig.PLAYER_SPAWN_XZ) < 5.5:
 			continue
@@ -166,6 +174,7 @@ func _spawn_bushes() -> void:
 	rng.seed = GameConfig.WORLD_SEED + 1441
 	var limit: float = GameConfig.ENCLOSURE_HALF_EXTENT - 3.2
 	var chute_xz: Vector2 = Vector2(GameConfig.CHUTE_FORECOURT_CENTER.x, GameConfig.CHUTE_FORECOURT_CENTER.z)
+	var cabin_xz: Vector2 = Vector2(GameConfig.CABIN_POSITION.x, GameConfig.CABIN_POSITION.z)
 
 	var spawned: int = 0
 	var attempts: int = 0
@@ -175,6 +184,8 @@ func _spawn_bushes() -> void:
 		var z: float = rng.randf_range(-limit, limit)
 		var pos_xz: Vector2 = Vector2(x, z)
 		if pos_xz.distance_to(chute_xz) < GameConfig.CHUTE_FLAT_RADIUS + 1.8:
+			continue
+		if _is_in_cabin_clearance(pos_xz, cabin_xz, GameConfig.CABIN_FLAT_RADIUS + 1.4, 4.0, 13.0):
 			continue
 		if pos_xz.distance_to(GameConfig.PLAYER_SPAWN_XZ) < 4.5:
 			continue
@@ -204,6 +215,26 @@ func _spawn_bushes() -> void:
 			"base_pos": Vector3(x, ground_y - 0.35, z),
 			"falling": false,
 		})
+
+
+func _is_in_cabin_clearance(
+	pos_xz: Vector2,
+	cabin_xz: Vector2,
+	clear_radius: float,
+	corridor_half_w: float,
+	corridor_len: float
+) -> bool:
+	var rel: Vector2 = pos_xz - cabin_xz
+	if rel.length() < clear_radius:
+		return true
+	# Couloir dégagé devant la porte orientée vers le centre de la plaine (0, 0)
+	var front_dir: Vector2 = (-cabin_xz).normalized()
+	var along: float = rel.dot(front_dir)
+	if along >= 0.0 and along <= corridor_len:
+		var side_dist: float = absf(rel.x * (-front_dir.y) + rel.y * front_dir.x)
+		if side_dist < corridor_half_w:
+			return true
+	return false
 
 
 func _pick_rock_type(rng: RandomNumberGenerator) -> int:

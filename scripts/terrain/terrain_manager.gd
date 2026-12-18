@@ -61,7 +61,7 @@ func _physics_process(_delta: float) -> void:
 func _generate_initial_surface() -> void:
 	# Génère uniquement la couche de surface (cy = 0) au démarrage :
 	# les chunks souterrains (cy <= -1) sont instanciés paresseusement au minage
-	# pour garantir un démarrage rapide et 60 FPS sur GPU intégré (144 chunks 108x108 m).
+	# pour garantir un démarrage rapide et 60 FPS sur GPU intégré (400 chunks 180x180 m).
 	for cx: int in range(GameConfig.CHUNK_MIN_X, GameConfig.CHUNK_MAX_X + 1):
 		for cz: int in range(GameConfig.CHUNK_MIN_Z, GameConfig.CHUNK_MAX_Z + 1):
 			var chunk: TerrainChunk = _ensure_chunk(Vector3i(cx, 0, cz))

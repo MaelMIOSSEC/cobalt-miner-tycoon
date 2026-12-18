@@ -1,0 +1,20 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/safe_zone_cabin.gd" id="1_cabin"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_safe_zone"]
+size = Vector3(5.9, 3.8, 7.1)
+
+[node name="SafeZoneCabin" type="Node3D"]
+script = ExtResource("1_cabin")
+
+[node name="SafeZoneArea" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SafeZoneArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0.1)
+shape = SubResource("BoxShape3D_safe_zone")
+
+[node name="BeaconMarker" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 6.75, 2.1)
