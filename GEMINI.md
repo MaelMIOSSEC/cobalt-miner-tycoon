@@ -14,6 +14,9 @@
   - Séparer strictement les données (`Resource` `.tres` avec `class_name`, ex. `MachineData`, `ToolData`), la logique terrain, les machines, le joueur et l'UI.
   - Utiliser des signaux (ou un Autoload `EventBus` / `GameManager`) pour communiquer entre l'UI et le monde 3D afin d'éviter les conflits de fusion sur les `.tscn`.
   - Arborescence standard : `res://scenes/`, `res://scripts/`, `res://resources/`, `res://assets/models/`, `res://assets/icons/`, `res://assets/audio/`, `res://shaders/`.
+- **Workflow Git (Git Flow)** :
+  - Branches principales : `main` (production / versions stables) et `develop` (branche d'intégration). Ne jamais développer directement sur `main`.
+  - Branches de travail : `feature/<nom>` (créées depuis `develop`, fusionnées dans `develop`), `release/<version>` (préparation de version depuis `develop`, fusionnée dans `main` et `develop`), `hotfix/<nom>` (correctif urgent depuis `main`, fusionné dans `main` et `develop`) et `support/<nom>`.
 
 ## 3. Gestion des Assets (Hybride Procédural + Blender)
 - **Terrain** : Toujours généré de manière procédurale par code via `ArrayMesh` (Marching Cubes) sans assets externes.

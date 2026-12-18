@@ -58,6 +58,19 @@ func _ready() -> void:
 		standalone_fallback.visible = true
 
 	refresh_state()
+	if visible:
+		_release_mouse_cursor()
+
+
+func _release_mouse_cursor() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_ensure_cursor_visible_deferred.call_deferred()
+
+
+func _ensure_cursor_visible_deferred() -> void:
+	if visible:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		DisplayServer.cursor_set_shape(DisplayServer.CURSOR_ARROW)
 
 
 func _process(delta: float) -> void:
@@ -71,6 +84,7 @@ func _process(delta: float) -> void:
 func open_menu() -> void:
 	refresh_state()
 	visible = true
+	_release_mouse_cursor()
 	_sync_shader_size()
 	root_control.modulate.a = 0.0
 	var tw: Tween = create_tween()

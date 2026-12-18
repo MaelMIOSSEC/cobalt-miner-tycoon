@@ -1,14 +1,16 @@
 class_name TerrainChunk
 extends StaticBody3D
 
-## Représente un chunk Marching Cubes de 12×12×12 cellules (grille de 13×13×13 densités),
-## son rendu ArrayMesh lissé (normales de gradient interpolées par sommet, couleurs douces) et sa collision trimesh.
+## Représente un chunk Marching Cubes de taille configurable (ex. 12×12×12 ou 16×16×16 cellules),
+## son rendu ArrayMesh lissé (normales de gradient continues entre chunks voisins, vertex colors
+## avec filons de cobalt et gangue) et sa collision trimesh synchronisée au rebuild.
 
-const CHUNK_SIZE: int = GameConfig.CHUNK_SIZE
-const GRID_SIZE: int = GameConfig.GRID_SIZE
-const GRID_SLICE: int = GRID_SIZE * GRID_SIZE
-const VOXEL_SIZE: float = GameConfig.VOXEL_SIZE
-const ISO_LEVEL: float = GameConfig.ISO_LEVEL
+var chunk_size: int = GameConfig.CHUNK_SIZE
+var grid_size: int = GameConfig.GRID_SIZE
+var grid_slice: int = GameConfig.GRID_SIZE * GameConfig.GRID_SIZE
+var voxel_size: float = GameConfig.VOXEL_SIZE
+var chunk_world_size: float = GameConfig.CHUNK_WORLD_SIZE
+var iso_level: float = GameConfig.ISO_LEVEL
 
 var chunk_coord: Vector3i = Vector3i.ZERO
 var world_origin: Vector3 = Vector3.ZERO
@@ -20,15 +22,42 @@ var has_geometry: bool = false
 var _mesh_instance: MeshInstance3D
 var _collision_shape: CollisionShape3D
 var _generator: TerrainGenerator
+var _neighbor_density_sampler: Callable = Callable()
+var _surface_heights: PackedFloat32Array = PackedFloat32Array()
+
+# Buffers réutilisés à chaque rebuild (zéro allocation en boucle serrée)
+var _c_val: PackedFloat32Array = PackedFloat32Array()
+var _c_wear: PackedFloat32Array = PackedFloat32Array()
+var _c_surf: PackedFloat32Array = PackedFloat32Array()
+var _c_pos: PackedVector3Array = PackedVector3Array()
+var _c_norm: PackedVector3Array = PackedVector3Array()
+var _edge_verts: PackedVector3Array = PackedVector3Array()
+var _edge_norms: PackedVector3Array = PackedVector3Array()
+var _edge_cols: PackedColorArray = PackedColorArray()
 
 
-func setup(coord: Vector3i, generator: TerrainGenerator, material: Material) -> void:
+func setup(
+	coord: Vector3i,
+	generator: TerrainGenerator,
+	material: Material,
+	neighbor_density_sampler: Callable = Callable()
+) -> void:
 	chunk_coord = coord
 	_generator = generator
+	_neighbor_density_sampler = neighbor_density_sampler
+
+	var cfg: MineGenerationConfig = _generator.config
+	chunk_size = cfg.chunk_size
+	grid_size = cfg.get_grid_size()
+	grid_slice = grid_size * grid_size
+	voxel_size = cfg.voxel_size
+	chunk_world_size = cfg.get_chunk_world_size()
+	iso_level = cfg.iso_level
+
 	world_origin = Vector3(
-		float(coord.x) * GameConfig.CHUNK_WORLD_SIZE,
-		float(coord.y) * GameConfig.CHUNK_WORLD_SIZE,
-		float(coord.z) * GameConfig.CHUNK_WORLD_SIZE
+		float(coord.x) * chunk_world_size,
+		float(coord.y) * chunk_world_size,
+		float(coord.z) * chunk_world_size
 	)
 	name = "Chunk_%d_%d_%d" % [coord.x, coord.y, coord.z]
 	position = world_origin
@@ -47,10 +76,30 @@ func setup(coord: Vector3i, generator: TerrainGenerator, material: Material) -> 
 	_collision_shape.disabled = true
 	add_child(_collision_shape)
 
-	densities.resize(GRID_SIZE * GRID_SIZE * GRID_SIZE)
-	wear.resize(GRID_SIZE * GRID_SIZE * GRID_SIZE)
-	wear.fill(0.0)
+	_allocate_buffers()
 	initialize_densities()
+
+
+func set_material(material: Material) -> void:
+	if is_instance_valid(_mesh_instance):
+		_mesh_instance.material_override = material
+
+
+func _allocate_buffers() -> void:
+	var total_pts: int = grid_size * grid_size * grid_size
+	densities.resize(total_pts)
+	wear.resize(total_pts)
+	wear.fill(0.0)
+	_surface_heights.resize(grid_size * grid_size)
+
+	_c_val.resize(8)
+	_c_wear.resize(8)
+	_c_surf.resize(8)
+	_c_pos.resize(8)
+	_c_norm.resize(8)
+	_edge_verts.resize(12)
+	_edge_norms.resize(12)
+	_edge_cols.resize(12)
 
 
 func initialize_densities() -> void:
@@ -59,18 +108,34 @@ func initialize_densities() -> void:
 	var ox: float = world_origin.x
 	var oy: float = world_origin.y
 	var oz: float = world_origin.z
+	var vs: float = voxel_size
+	var gs: int = grid_size
+	var g_slice: int = grid_slice
 
-	for z: int in range(GRID_SIZE):
-		var wz: float = oz + float(z) * VOXEL_SIZE
-		var z_offset: int = z * GRID_SLICE
-		for y: int in range(GRID_SIZE):
-			var wy: float = oy + float(y) * VOXEL_SIZE
-			var yz_offset: int = z_offset + y * GRID_SIZE
-			for x: int in range(GRID_SIZE):
-				var wx: float = ox + float(x) * VOXEL_SIZE
-				var d: float = _generator.sample_initial_density(Vector3(wx, wy, wz))
+	# Précalcule la hauteur de surface une seule fois par colonne (x, z)
+	for z: int in range(gs):
+		var wz: float = oz + float(z) * vs
+		var col_row: int = z * gs
+		for x: int in range(gs):
+			var wx: float = ox + float(x) * vs
+			_surface_heights[col_row + x] = _generator.get_surface_height(wx, wz)
+
+	# Index spatial O(1) des galeries/salles Minecraft 1.7 traversant ce chunk (coût nul si plein)
+	var cave_cache: Dictionary = _generator.gather_caves_for_chunk(chunk_coord)
+
+	for z: int in range(gs):
+		var wz: float = oz + float(z) * vs
+		var z_offset: int = z * g_slice
+		var col_row: int = z * gs
+		for y: int in range(gs):
+			var wy: float = oy + float(y) * vs
+			var yz_offset: int = z_offset + y * gs
+			for x: int in range(gs):
+				var wx: float = ox + float(x) * vs
+				var surf_y: float = _surface_heights[col_row + x]
+				var d: float = _generator.sample_initial_density_cached(Vector3(wx, wy, wz), surf_y, cave_cache)
 				densities[yz_offset + x] = d
-				if d < ISO_LEVEL:
+				if d < iso_level:
 					has_solid = true
 				else:
 					has_air = true
@@ -79,19 +144,23 @@ func initialize_densities() -> void:
 
 
 func get_local_density(lx: int, ly: int, lz: int) -> float:
-	return densities[lx + ly * GRID_SIZE + lz * GRID_SLICE]
+	return densities[lx + ly * grid_size + lz * grid_slice]
 
 
 func set_local_density(lx: int, ly: int, lz: int, value: float) -> void:
-	densities[lx + ly * GRID_SIZE + lz * GRID_SLICE] = value
+	densities[lx + ly * grid_size + lz * grid_slice] = value
+
+
+func get_local_surface_height(lx: int, lz: int) -> float:
+	return _surface_heights[lx + lz * grid_size]
 
 
 func get_local_wear(lx: int, ly: int, lz: int) -> float:
-	return wear[lx + ly * GRID_SIZE + lz * GRID_SLICE]
+	return wear[lx + ly * grid_size + lz * grid_slice]
 
 
 func add_local_wear(lx: int, ly: int, lz: int, amount: float) -> void:
-	var idx: int = lx + ly * GRID_SIZE + lz * GRID_SLICE
+	var idx: int = lx + ly * grid_size + lz * grid_slice
 	wear[idx] = minf(1.0, wear[idx] + amount)
 
 
@@ -103,7 +172,7 @@ func rebuild_mesh() -> void:
 	var has_air: bool = false
 	var total_pts: int = densities.size()
 	for idx: int in range(total_pts):
-		if densities[idx] < ISO_LEVEL:
+		if densities[idx] < iso_level:
 			has_solid = true
 		else:
 			has_air = true
@@ -123,43 +192,35 @@ func rebuild_mesh() -> void:
 	var edge_a: Array[int] = MarchingCubesTables.EDGE_CORNER_A
 	var edge_b: Array[int] = MarchingCubesTables.EDGE_CORNER_B
 
-	# Buffers réutilisés par cellule (zéro allocation en boucle serrée)
-	var c_val: PackedFloat32Array = PackedFloat32Array()
-	c_val.resize(8)
-	var c_wear: PackedFloat32Array = PackedFloat32Array()
-	c_wear.resize(8)
-	var c_pos: PackedVector3Array = PackedVector3Array()
-	c_pos.resize(8)
-	var c_norm: PackedVector3Array = PackedVector3Array()
-	c_norm.resize(8)
-	var edge_verts: PackedVector3Array = PackedVector3Array()
-	edge_verts.resize(12)
-	var edge_norms: PackedVector3Array = PackedVector3Array()
-	edge_norms.resize(12)
-	var edge_cols: PackedColorArray = PackedColorArray()
-	edge_cols.resize(12)
-
-	var vs: float = VOXEL_SIZE
+	var cs: int = chunk_size
+	var gs: int = grid_size
+	var g_slice: int = grid_slice
+	var vs: float = voxel_size
+	var iso: float = iso_level
 	var origin: Vector3 = world_origin
 
-	for z: int in range(CHUNK_SIZE):
-		var z0: int = z * GRID_SLICE
-		var z1: int = (z + 1) * GRID_SLICE
+	for z: int in range(cs):
+		var z1_i: int = z + 1
+		var z0: int = z * g_slice
+		var z1: int = z1_i * g_slice
+		var col_z0: int = z * gs
+		var col_z1: int = z1_i * gs
 		var fz0: float = float(z) * vs
-		var fz1: float = float(z + 1) * vs
+		var fz1: float = float(z1_i) * vs
 
-		for y: int in range(CHUNK_SIZE):
-			var y0: int = y * GRID_SIZE
-			var y1: int = (y + 1) * GRID_SIZE
+		for y: int in range(cs):
+			var y1_i: int = y + 1
+			var y0: int = y * gs
+			var y1: int = y1_i * gs
 			var fy0: float = float(y) * vs
-			var fy1: float = float(y + 1) * vs
+			var fy1: float = float(y1_i) * vs
 
 			var y0z0: int = y0 + z0
 			var y0z1: int = y0 + z1
 			var y1z0: int = y1 + z0
 			var y1z1: int = y1 + z1
 
-			for x: int in range(CHUNK_SIZE):
+			for x: int in range(cs):
 				var x1: int = x + 1
 
 				var d0: float = densities[x + y0z0]
@@ -172,21 +233,21 @@ func rebuild_mesh() -> void:
 				var d7: float = densities[x + y1z1]
 
 				var cube_index: int = 0
-				if d0 < ISO_LEVEL:
+				if d0 < iso:
 					cube_index |= 1
-				if d1 < ISO_LEVEL:
+				if d1 < iso:
 					cube_index |= 2
-				if d2 < ISO_LEVEL:
+				if d2 < iso:
 					cube_index |= 4
-				if d3 < ISO_LEVEL:
+				if d3 < iso:
 					cube_index |= 8
-				if d4 < ISO_LEVEL:
+				if d4 < iso:
 					cube_index |= 16
-				if d5 < ISO_LEVEL:
+				if d5 < iso:
 					cube_index |= 32
-				if d6 < ISO_LEVEL:
+				if d6 < iso:
 					cube_index |= 64
-				if d7 < ISO_LEVEL:
+				if d7 < iso:
 					cube_index |= 128
 
 				if cube_index == 0 or cube_index == 255:
@@ -196,71 +257,82 @@ func rebuild_mesh() -> void:
 				if edge_mask == 0:
 					continue
 
-				c_val[0] = d0
-				c_val[1] = d1
-				c_val[2] = d2
-				c_val[3] = d3
-				c_val[4] = d4
-				c_val[5] = d5
-				c_val[6] = d6
-				c_val[7] = d7
+				_c_val[0] = d0
+				_c_val[1] = d1
+				_c_val[2] = d2
+				_c_val[3] = d3
+				_c_val[4] = d4
+				_c_val[5] = d5
+				_c_val[6] = d6
+				_c_val[7] = d7
 
-				c_wear[0] = wear[x + y0z0]
-				c_wear[1] = wear[x1 + y0z0]
-				c_wear[2] = wear[x1 + y0z1]
-				c_wear[3] = wear[x + y0z1]
-				c_wear[4] = wear[x + y1z0]
-				c_wear[5] = wear[x1 + y1z0]
-				c_wear[6] = wear[x1 + y1z1]
-				c_wear[7] = wear[x + y1z1]
+				_c_wear[0] = wear[x + y0z0]
+				_c_wear[1] = wear[x1 + y0z0]
+				_c_wear[2] = wear[x1 + y0z1]
+				_c_wear[3] = wear[x + y0z1]
+				_c_wear[4] = wear[x + y1z0]
+				_c_wear[5] = wear[x1 + y1z0]
+				_c_wear[6] = wear[x1 + y1z1]
+				_c_wear[7] = wear[x + y1z1]
+
+				var sh00: float = _surface_heights[x + col_z0]
+				var sh10: float = _surface_heights[x1 + col_z0]
+				var sh11: float = _surface_heights[x1 + col_z1]
+				var sh01: float = _surface_heights[x + col_z1]
+				_c_surf[0] = sh00
+				_c_surf[1] = sh10
+				_c_surf[2] = sh11
+				_c_surf[3] = sh01
+				_c_surf[4] = sh00
+				_c_surf[5] = sh10
+				_c_surf[6] = sh11
+				_c_surf[7] = sh01
 
 				var fx0: float = float(x) * vs
 				var fx1: float = float(x1) * vs
-				c_pos[0] = Vector3(fx0, fy0, fz0)
-				c_pos[1] = Vector3(fx1, fy0, fz0)
-				c_pos[2] = Vector3(fx1, fy0, fz1)
-				c_pos[3] = Vector3(fx0, fy0, fz1)
-				c_pos[4] = Vector3(fx0, fy1, fz0)
-				c_pos[5] = Vector3(fx1, fy1, fz0)
-				c_pos[6] = Vector3(fx1, fy1, fz1)
-				c_pos[7] = Vector3(fx0, fy1, fz1)
+				_c_pos[0] = Vector3(fx0, fy0, fz0)
+				_c_pos[1] = Vector3(fx1, fy0, fz0)
+				_c_pos[2] = Vector3(fx1, fy0, fz1)
+				_c_pos[3] = Vector3(fx0, fy0, fz1)
+				_c_pos[4] = Vector3(fx0, fy1, fz0)
+				_c_pos[5] = Vector3(fx1, fy1, fz0)
+				_c_pos[6] = Vector3(fx1, fy1, fz1)
+				_c_pos[7] = Vector3(fx0, fy1, fz1)
 
 				# Normales lissées par gradient de densité aux 8 coins de la cellule active
-				var y1_i: int = y + 1
-				var z1_i: int = z + 1
-				c_norm[0] = _calc_gradient_normal(x, y, z)
-				c_norm[1] = _calc_gradient_normal(x1, y, z)
-				c_norm[2] = _calc_gradient_normal(x1, y, z1_i)
-				c_norm[3] = _calc_gradient_normal(x, y, z1_i)
-				c_norm[4] = _calc_gradient_normal(x, y1_i, z)
-				c_norm[5] = _calc_gradient_normal(x1, y1_i, z)
-				c_norm[6] = _calc_gradient_normal(x1, y1_i, z1_i)
-				c_norm[7] = _calc_gradient_normal(x, y1_i, z1_i)
+				_c_norm[0] = _calc_gradient_normal(x, y, z)
+				_c_norm[1] = _calc_gradient_normal(x1, y, z)
+				_c_norm[2] = _calc_gradient_normal(x1, y, z1_i)
+				_c_norm[3] = _calc_gradient_normal(x, y, z1_i)
+				_c_norm[4] = _calc_gradient_normal(x, y1_i, z)
+				_c_norm[5] = _calc_gradient_normal(x1, y1_i, z)
+				_c_norm[6] = _calc_gradient_normal(x1, y1_i, z1_i)
+				_c_norm[7] = _calc_gradient_normal(x, y1_i, z1_i)
 
 				for e: int in range(12):
 					if (edge_mask & (1 << e)) != 0:
 						var ia: int = edge_a[e]
 						var ib: int = edge_b[e]
-						var va: float = c_val[ia]
-						var vb: float = c_val[ib]
+						var va: float = _c_val[ia]
+						var vb: float = _c_val[ib]
 						var denom: float = vb - va
 						var t: float = 0.5
 						if absf(denom) > 0.00001:
-							t = clampf((ISO_LEVEL - va) / denom, 0.0, 1.0)
-						var ev: Vector3 = c_pos[ia].lerp(c_pos[ib], t)
-						var en: Vector3 = c_norm[ia].lerp(c_norm[ib], t)
+							t = clampf((iso - va) / denom, 0.0, 1.0)
+						var ev: Vector3 = _c_pos[ia].lerp(_c_pos[ib], t)
+						var en: Vector3 = _c_norm[ia].lerp(_c_norm[ib], t)
 						var en_len_sq: float = en.length_squared()
 						en = (en / sqrt(en_len_sq)) if en_len_sq > 0.00001 else Vector3.UP
-						edge_verts[e] = ev
-						edge_norms[e] = en
+						_edge_verts[e] = ev
+						_edge_norms[e] = en
 
 						var ew: Vector3 = origin + ev
-						var ec: Color = _generator.get_surface_color(ew, en)
-						var surf_y: float = _generator.get_surface_height(ew.x, ew.z)
+						var surf_y: float = lerpf(_c_surf[ia], _c_surf[ib], t)
+						var interp_wear: float = lerpf(_c_wear[ia], _c_wear[ib], t)
+						var ec: Color = _generator.get_surface_color(ew, en, surf_y, interp_wear)
 						var depth_exp: float = smoothstep(0.18, 2.35, maxf(0.0, surf_y - ew.y))
-						var interp_wear: float = lerpf(c_wear[ia], c_wear[ib], t)
 						ec.a = clampf(maxf(ec.a, maxf(interp_wear, depth_exp)), 0.0, 1.0)
-						edge_cols[e] = ec
+						_edge_cols[e] = ec
 
 				var tris: Array = tri_table[cube_index]
 				var tri_len: int = tris.size()
@@ -271,9 +343,9 @@ func rebuild_mesh() -> void:
 					var e2: int = int(tris[i + 2])
 					i += 3
 
-					var v0: Vector3 = edge_verts[e0]
-					var v1: Vector3 = edge_verts[e1]
-					var v2: Vector3 = edge_verts[e2]
+					var v0: Vector3 = _edge_verts[e0]
+					var v1: Vector3 = _edge_verts[e1]
+					var v2: Vector3 = _edge_verts[e2]
 
 					# Ignore les triangles dégénérés
 					if (v2 - v0).cross(v1 - v0).length_squared() < 0.0000001:
@@ -282,12 +354,12 @@ func rebuild_mesh() -> void:
 					vertices.append(v0)
 					vertices.append(v1)
 					vertices.append(v2)
-					normals.append(edge_norms[e0])
-					normals.append(edge_norms[e1])
-					normals.append(edge_norms[e2])
-					colors.append(edge_cols[e0])
-					colors.append(edge_cols[e1])
-					colors.append(edge_cols[e2])
+					normals.append(_edge_norms[e0])
+					normals.append(_edge_norms[e1])
+					normals.append(_edge_norms[e2])
+					colors.append(_edge_cols[e0])
+					colors.append(_edge_cols[e1])
+					colors.append(_edge_cols[e2])
 
 	if vertices.is_empty():
 		_clear_mesh()
@@ -309,9 +381,15 @@ func rebuild_mesh() -> void:
 
 
 func _sample_density_extended(lx: int, ly: int, lz: int) -> float:
-	if lx >= 0 and lx < GRID_SIZE and ly >= 0 and ly < GRID_SIZE and lz >= 0 and lz < GRID_SIZE:
-		return densities[lx + ly * GRID_SIZE + lz * GRID_SLICE]
-	var wpos: Vector3 = world_origin + Vector3(float(lx) * VOXEL_SIZE, float(ly) * VOXEL_SIZE, float(lz) * VOXEL_SIZE)
+	if lx >= 0 and lx < grid_size and ly >= 0 and ly < grid_size and lz >= 0 and lz < grid_size:
+		return densities[lx + ly * grid_size + lz * grid_slice]
+	if _neighbor_density_sampler.is_valid():
+		return float(_neighbor_density_sampler.call(
+			chunk_coord.x * chunk_size + lx,
+			chunk_coord.y * chunk_size + ly,
+			chunk_coord.z * chunk_size + lz
+		))
+	var wpos: Vector3 = world_origin + Vector3(float(lx) * voxel_size, float(ly) * voxel_size, float(lz) * voxel_size)
 	return _generator.sample_initial_density(wpos)
 
 
