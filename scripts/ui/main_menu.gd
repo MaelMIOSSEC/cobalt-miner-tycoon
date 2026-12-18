@@ -1,12 +1,12 @@
 class_name MainMenu
 extends CanvasLayer
 
-## Écran d'accueil style Moon Sweepers en écran scindé :
-## - Arrière-plan 3D parfaitement net (aucun flou) montrant l'avant-poste, les sapins,
-##   le halo cobalt et le mineur tenant sa pelle dans les 2/3 droits + badge "TON MINEUR"
-## - Panneau latéral gauche (~33 %) gris ardoise mat (#1E2024) découpé en diagonale
-##   avec bande de chantier noir/ambre (#F59E0B / #141414) sur toute sa hauteur
-## - Navigation clavier (↑↓ + Entrée) et souris avec barre gauche 5 px et translation Tween.
+## Écran d'accueil (Écran 1 — maquettes_ui.html, style Moon Sweepers) :
+## - Arrière-plan 3D parfaitement net dans les 2/3 droits + badge "TON MINEUR" + pilules d'enclos
+## - Panneau latéral gauche incliné (~35 %) gris ardoise mat (#202226) avec grain discret
+##   et bande de chantier noir/orange (#141414 / #F58220) sur toute sa hauteur
+## - Logo massif MINE DE C[◆]BALT avec cristal bleu cobalt dans le O
+## - Navigation clavier (↑↓ + Entrée) et souris sans cadre avec barre orange 5 px.
 
 signal play_requested
 signal new_game_requested
@@ -20,14 +20,19 @@ signal quit_requested
 @onready var miner_badge: PanelContainer = $Root/MinerBadge
 @onready var miner_dot: ColorRect = $Root/MinerBadge/HBox/CobaltDot
 @onready var miner_badge_label: Label = $Root/MinerBadge/HBox/BadgeLabel
+@onready var goal_pill: PanelContainer = $Root/CornerPills/GoalPill
+@onready var goal_pill_label: Label = $Root/CornerPills/GoalPill/HBox/Label
+@onready var enclosure_pill: PanelContainer = $Root/CornerPills/EnclosurePill
+@onready var enclosure_pill_label: Label = $Root/CornerPills/EnclosurePill/HBox/Label
 
 @onready var sidebar_container: Control = $Root/SidebarContainer
 @onready var slate_bg: ColorRect = $Root/SidebarContainer/SlateBg
 @onready var hazard_overlay: ColorRect = $Root/SidebarContainer/HazardOverlay
-@onready var sector_tag: Label = $Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/SectorTag
-@onready var title_label: Label = $Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/TitleLabel
+@onready var logo_line_top: Label = $Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/LogoLineTop
+@onready var logo_letter_c: Label = $Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/LogoLineBottom/LetterC
+@onready var logo_letters_balt: Label = $Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/LogoLineBottom/LettersBalt
 @onready var nav_list: VBoxContainer = $Root/SidebarContainer/SidebarContent/NavList
-@onready var nav_hint_label: Label = $Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow/NavHintLabel
+@onready var hints_row: HBoxContainer = $Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow/HintsRow
 @onready var version_label: Label = $Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow/VersionLabel
 
 var _continue_item: MenuNavItem
@@ -43,12 +48,12 @@ var _input_locked: bool = false
 
 func _ready() -> void:
 	_apply_styles()
+	_build_footer_hints()
 	_build_nav_items()
 
 	sidebar_container.resized.connect(_sync_shader_size)
 	_sync_shader_size()
 
-	# Si la scène menu est lancée seule sans MainWorld, affiche le fond neutre
 	if get_parent() == get_tree().root:
 		standalone_fallback.visible = true
 
@@ -83,10 +88,9 @@ func close_menu() -> void:
 func refresh_state() -> void:
 	if _continue_item == null:
 		return
-	var slot_summary: String = "Emplacement 1  •  Solde : $%d  •  Prof. %.1f m  •  %s" % [
-		GameState.money,
+	var slot_summary: String = "Emplacement 1  •  Solde : %s  •  Prof. %.1f m" % [
+		UIStyle.format_money(GameState.money),
 		GameState.max_depth_reached,
-		GameState.get_tool_name(),
 	]
 	_continue_item.set_subtitle(slot_summary)
 
@@ -157,82 +161,118 @@ func _sync_shader_size() -> void:
 		mat_ov.set_shader_parameter("rect_size", sz)
 
 
+func _style_logo_label(lbl: Label) -> void:
+	lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	lbl.add_theme_color_override("font_outline_color", Color(0.2157, 0.2549, 0.3176, 1.0)) # #374151
+	lbl.add_theme_constant_override("outline_size", 8)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.0667, 0.0745, 0.0902, 0.95)) # #111317
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 4)
+
+
 func _apply_styles() -> void:
-	# Titre MINE DE COBALT : blanc très gras, contour sombre épais et léger relief
-	sector_tag.add_theme_color_override("font_color", Color(0.961, 0.620, 0.043, 0.92))
-	title_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	title_label.add_theme_color_override("font_outline_color", Color(0.04, 0.045, 0.055, 1.0))
-	title_label.add_theme_constant_override("outline_size", 6)
-	title_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.82))
-	title_label.add_theme_constant_override("shadow_offset_x", 2)
-	title_label.add_theme_constant_override("shadow_offset_y", 4)
+	_style_logo_label(logo_line_top)
+	_style_logo_label(logo_letter_c)
+	_style_logo_label(logo_letters_balt)
 
-	nav_hint_label.add_theme_color_override("font_color", Color(0.56, 0.59, 0.64, 0.90))
-	version_label.add_theme_color_override("font_color", Color(0.56, 0.59, 0.64, 0.90))
+	version_label.add_theme_color_override("font_color", UIPalette.TEXT_DIM)
 
-	# Badge sombre flottant "TON MINEUR" sous le personnage
-	var badge_box: StyleBoxFlat = StyleBoxFlat.new()
-	badge_box.bg_color = Color(0.08, 0.09, 0.11, 0.86)
-	badge_box.border_color = Color(0.24, 0.28, 0.34, 0.92)
-	badge_box.set_border_width_all(1)
-	badge_box.border_width_bottom = 2
-	badge_box.set_corner_radius_all(4)
-	badge_box.content_margin_left = 12
-	badge_box.content_margin_right = 12
-	badge_box.content_margin_top = 5
-	badge_box.content_margin_bottom = 5
-	badge_box.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
-	badge_box.shadow_size = 6
-	badge_box.shadow_offset = Vector2(0.0, 2.0)
+	# Badge sombre flottant "TON MINEUR" sous les bottes du personnage
+	var badge_box: StyleBoxFlat = UIStyle.make_box(
+		Color(0.0941, 0.1059, 0.1294, 0.90),
+		Color(1.0, 1.0, 1.0, 0.14),
+		1,
+		8,
+		10,
+		14,
+		6
+	)
 	miner_badge.add_theme_stylebox_override("panel", badge_box)
-	miner_badge_label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98, 1.0))
+	miner_badge_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+
+	# Pilules discrètes en bas à droite de la scène 3D
+	var pill_box: StyleBoxFlat = UIStyle.make_box(
+		Color(0.0941, 0.1059, 0.1294, 0.88),
+		Color(1.0, 1.0, 1.0, 0.12),
+		1,
+		8,
+		8,
+		11,
+		6
+	)
+	goal_pill.add_theme_stylebox_override("panel", pill_box)
+	enclosure_pill.add_theme_stylebox_override("panel", pill_box.duplicate() as StyleBoxFlat)
+	goal_pill_label.add_theme_color_override("font_color", UIPalette.TEXT_LIGHT)
+	enclosure_pill_label.add_theme_color_override("font_color", UIPalette.TEXT_LIGHT)
+
+
+func _build_footer_hints() -> void:
+	var g1: HBoxContainer = HBoxContainer.new()
+	g1.add_theme_constant_override("separation", 4)
+	hints_row.add_child(g1)
+	g1.add_child(UIStyle.make_keycap_light("↑", 9))
+	g1.add_child(UIStyle.make_keycap_light("↓", 9))
+	var lbl1: Label = Label.new()
+	lbl1.text = "Choisir"
+	lbl1.add_theme_font_size_override("font_size", 11)
+	lbl1.add_theme_color_override("font_color", UIPalette.TEXT_SECONDARY)
+	g1.add_child(lbl1)
+
+	var g2: HBoxContainer = HBoxContainer.new()
+	g2.add_theme_constant_override("separation", 4)
+	hints_row.add_child(g2)
+	g2.add_child(UIStyle.make_keycap_light("Entrée", 9))
+	var lbl2: Label = Label.new()
+	lbl2.text = "Sélectionner"
+	lbl2.add_theme_font_size_override("font_size", 11)
+	lbl2.add_theme_color_override("font_color", UIPalette.TEXT_SECONDARY)
+	g2.add_child(lbl2)
 
 
 func _build_nav_items() -> void:
 	_continue_item = _add_nav_item(
 		"CONTINUER LA PARTIE",
-		"Emplacement 1  •  Solde : $0  •  Prof. 0.0 m  •  Pelle",
-		18,
-		58.0,
+		"Emplacement 1  •  Solde : 0 €  •  Prof. 0.0 m",
+		17,
+		54.0,
 		func() -> void: play_requested.emit()
 	)
 	_new_game_item = _add_nav_item(
 		"NOUVELLE PARTIE",
 		"",
-		16,
-		46.0,
+		17,
+		44.0,
 		func() -> void: new_game_requested.emit()
 	)
 	_stats_item = _add_nav_item(
 		"STATISTIQUES",
 		"",
-		16,
-		46.0,
+		17,
+		44.0,
 		func() -> void: stats_requested.emit()
 	)
 	_settings_item = _add_nav_item(
 		"PARAMÈTRES",
 		"",
-		16,
-		46.0,
+		17,
+		44.0,
 		func() -> void: settings_requested.emit()
 	)
 	_how_to_play_item = _add_nav_item(
 		"COMMENT JOUER",
 		"",
-		16,
-		46.0,
+		17,
+		44.0,
 		func() -> void: how_to_play_requested.emit()
 	)
 	_quit_item = _add_nav_item(
 		"QUITTER LE JEU",
 		"",
-		16,
-		46.0,
+		17,
+		44.0,
 		_on_quit_pressed
 	)
 
-	# Chaînage propre du focus clavier ↑/↓
 	for i: int in range(_nav_items.size()):
 		var prev_item: MenuNavItem = _nav_items[posmod(i - 1, _nav_items.size())]
 		var next_item: MenuNavItem = _nav_items[posmod(i + 1, _nav_items.size())]

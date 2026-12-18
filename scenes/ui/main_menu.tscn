@@ -1,36 +1,39 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
 [ext_resource type="Theme" path="res://ui/cobalt_industrial_theme.tres" id="2_theme"]
 [ext_resource type="Shader" path="res://shaders/menu_sidebar_panel.gdshader" id="3_sidebar_shader"]
+[ext_resource type="Script" path="res://scripts/ui/hud_icons.gd" id="4_icons"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_slate_bg"]
 shader = ExtResource("3_sidebar_shader")
 shader_parameter/draw_mode = 0
-shader_parameter/panel_color = Color(0.118, 0.125, 0.141, 1)
-shader_parameter/stripe_amber = Color(0.961, 0.62, 0.043, 1)
-shader_parameter/stripe_black = Color(0.078, 0.078, 0.078, 1)
-shader_parameter/seam_color = Color(0.055, 0.058, 0.066, 1)
-shader_parameter/top_edge_ratio = 0.92
-shader_parameter/bottom_edge_ratio = 0.88
-shader_parameter/stripe_width_ratio = 0.036
+shader_parameter/panel_color = Color(0.1255, 0.1333, 0.149, 1)
+shader_parameter/grain_color = Color(0.098, 0.1059, 0.1176, 1)
+shader_parameter/stripe_amber = Color(0.9608, 0.5098, 0.1255, 1)
+shader_parameter/stripe_black = Color(0.0784, 0.0784, 0.0784, 1)
+shader_parameter/seam_color = Color(0.0667, 0.0745, 0.0863, 1)
+shader_parameter/top_edge_ratio = 0.935
+shader_parameter/bottom_edge_ratio = 0.835
+shader_parameter/stripe_width_ratio = 0.038
 shader_parameter/stripe_period_px = 24.0
-shader_parameter/shadow_width_px = 26.0
-shader_parameter/rect_size = Vector2(480, 720)
+shader_parameter/shadow_width_px = 28.0
+shader_parameter/rect_size = Vector2(408, 648)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_hazard_overlay"]
 shader = ExtResource("3_sidebar_shader")
 shader_parameter/draw_mode = 1
-shader_parameter/panel_color = Color(0.118, 0.125, 0.141, 1)
-shader_parameter/stripe_amber = Color(0.961, 0.62, 0.043, 1)
-shader_parameter/stripe_black = Color(0.078, 0.078, 0.078, 1)
-shader_parameter/seam_color = Color(0.055, 0.058, 0.066, 1)
-shader_parameter/top_edge_ratio = 0.92
-shader_parameter/bottom_edge_ratio = 0.88
-shader_parameter/stripe_width_ratio = 0.036
+shader_parameter/panel_color = Color(0.1255, 0.1333, 0.149, 1)
+shader_parameter/grain_color = Color(0.098, 0.1059, 0.1176, 1)
+shader_parameter/stripe_amber = Color(0.9608, 0.5098, 0.1255, 1)
+shader_parameter/stripe_black = Color(0.0784, 0.0784, 0.0784, 1)
+shader_parameter/seam_color = Color(0.0667, 0.0745, 0.0863, 1)
+shader_parameter/top_edge_ratio = 0.935
+shader_parameter/bottom_edge_ratio = 0.835
+shader_parameter/stripe_width_ratio = 0.038
 shader_parameter/stripe_period_px = 24.0
-shader_parameter/shadow_width_px = 26.0
-shader_parameter/rect_size = Vector2(480, 720)
+shader_parameter/shadow_width_px = 28.0
+shader_parameter/rect_size = Vector2(408, 648)
 
 [node name="MainMenu" type="CanvasLayer"]
 layer = 20
@@ -54,40 +57,103 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.14, 0.18, 0.24, 1)
+color = Color(0.1176, 0.1412, 0.1686, 1)
 
 [node name="MinerBadge" type="PanelContainer" parent="Root"]
 layout_mode = 0
-offset_left = 760.0
-offset_top = 560.0
-offset_right = 886.0
-offset_bottom = 590.0
+offset_left = 740.0
+offset_top = 540.0
+offset_right = 860.0
+offset_bottom = 572.0
 mouse_filter = 2
 
 [node name="HBox" type="HBoxContainer" parent="Root/MinerBadge"]
 layout_mode = 2
 mouse_filter = 2
 alignment = 1
-theme_override_constants/separation = 6
+theme_override_constants/separation = 7
 
 [node name="CobaltDot" type="ColorRect" parent="Root/MinerBadge/HBox"]
 custom_minimum_size = Vector2(7, 7)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-color = Color(0.2, 0.72, 1, 1)
+color = Color(0.2196, 0.7412, 0.9725, 1)
 
 [node name="BadgeLabel" type="Label" parent="Root/MinerBadge/HBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = "TON MINEUR"
 horizontal_alignment = 1
+
+[node name="CornerPills" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -380.0
+offset_top = -52.0
+offset_right = -20.0
+offset_bottom = -18.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+alignment = 2
+theme_override_constants/separation = 10
+
+[node name="GoalPill" type="PanelContainer" parent="Root/CornerPills"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HBox" type="HBoxContainer" parent="Root/CornerPills/GoalPill"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 7
+
+[node name="Icon" type="Control" parent="Root/CornerPills/GoalPill/HBox"]
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("4_icons")
+icon_type = 6
+primary_color = Color(0.2196, 0.7412, 0.9725, 1)
+
+[node name="Label" type="Label" parent="Root/CornerPills/GoalPill/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Objectif : 1 000 000 €"
+
+[node name="EnclosurePill" type="PanelContainer" parent="Root/CornerPills"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HBox" type="HBoxContainer" parent="Root/CornerPills/EnclosurePill"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 7
+
+[node name="Icon" type="Control" parent="Root/CornerPills/EnclosurePill/HBox"]
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("4_icons")
+icon_type = 8
+primary_color = Color(0.9608, 0.6196, 0.0431, 1)
+
+[node name="Label" type="Label" parent="Root/CornerPills/EnclosurePill/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Enclos #04 — Actif"
 
 [node name="SidebarContainer" type="Control" parent="Root"]
 layout_mode = 1
 anchors_preset = 9
+anchor_right = 0.354
 anchor_bottom = 1.0
-anchor_right = 0.37
 grow_vertical = 2
 
 [node name="SlateBg" type="ColorRect" parent="Root/SidebarContainer"]
@@ -98,54 +164,60 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.118, 0.125, 0.141, 1)
+color = Color(0.1255, 0.1333, 0.149, 1)
 
 [node name="SidebarContent" type="VBoxContainer" parent="Root/SidebarContainer"]
 layout_mode = 1
 anchors_preset = 9
+anchor_right = 0.84
 anchor_bottom = 1.0
-anchor_right = 0.884
 grow_vertical = 2
 theme_override_constants/separation = 0
 
 [node name="HeaderMargin" type="MarginContainer" parent="Root/SidebarContainer/SidebarContent"]
 layout_mode = 2
-theme_override_constants/margin_left = 34
-theme_override_constants/margin_top = 42
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 26
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
 
 [node name="TitleVBox" type="VBoxContainer" parent="Root/SidebarContainer/SidebarContent/HeaderMargin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = -4
 
-[node name="SectorTag" type="Label" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "SECTEUR D'EXTRACTION  •  COBALT-07"
-
-[node name="TitleLabel" type="Label" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
+[node name="LogoLineTop" type="Label" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 38
-text = "MINE DE COBALT"
+text = "MINE DE"
 
-[node name="AccentLine" type="HBoxContainer" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
+[node name="LogoLineBottom" type="HBoxContainer" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 1
 
-[node name="AmberBar" type="ColorRect" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/AccentLine"]
-custom_minimum_size = Vector2(96, 4)
+[node name="LetterC" type="Label" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/LogoLineBottom"]
 layout_mode = 2
-color = Color(0.961, 0.62, 0.043, 1)
+theme_override_font_sizes/font_size = 44
+text = "C"
 
-[node name="CobaltBar" type="ColorRect" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/AccentLine"]
-custom_minimum_size = Vector2(36, 4)
+[node name="CobaltO" type="Control" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/LogoLineBottom"]
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-color = Color(0.2, 0.72, 1, 1)
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("4_icons")
+icon_type = 7
+primary_color = Color(0.2196, 0.7412, 0.9725, 1)
+
+[node name="LettersBalt" type="Label" parent="Root/SidebarContainer/SidebarContent/HeaderMargin/TitleVBox/LogoLineBottom"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "BALT"
 
 [node name="TopSpacer" type="Control" parent="Root/SidebarContainer/SidebarContent"]
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.25
 
 [node name="NavList" type="VBoxContainer" parent="Root/SidebarContainer/SidebarContent"]
 layout_mode = 2
@@ -157,22 +229,23 @@ size_flags_vertical = 3
 
 [node name="FooterMargin" type="MarginContainer" parent="Root/SidebarContainer/SidebarContent"]
 layout_mode = 2
-theme_override_constants/margin_left = 34
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
 
 [node name="FooterRow" type="HBoxContainer" parent="Root/SidebarContainer/SidebarContent/FooterMargin"]
 layout_mode = 2
+theme_override_constants/separation = 10
 
-[node name="NavHintLabel" type="Label" parent="Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow"]
+[node name="HintsRow" type="HBoxContainer" parent="Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "↑↓ Choisir  •  Entrée Sélectionner"
+theme_override_constants/separation = 12
 
 [node name="VersionLabel" type="Label" parent="Root/SidebarContainer/SidebarContent/FooterMargin/FooterRow"]
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_font_sizes/font_size = 11
 text = "v0.1.0"
 horizontal_alignment = 2

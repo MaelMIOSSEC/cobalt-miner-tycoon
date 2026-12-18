@@ -32,12 +32,12 @@ func _ready() -> void:
 
 	_setup_laser_beam()
 	GameState.equipment_changed.connect(_on_equipment_changed)
-	rebuild_for_tier(GameState.tool_tier)
+	rebuild_for_tier(GameState.equipped_tool_tier)
 
 
 func _on_equipment_changed() -> void:
-	if GameState.tool_tier != _current_tier:
-		rebuild_for_tier(GameState.tool_tier)
+	if GameState.equipped_tool_tier != _current_tier:
+		rebuild_for_tier(GameState.equipped_tool_tier)
 
 
 func trigger_swing() -> void:

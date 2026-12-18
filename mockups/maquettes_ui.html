@@ -1,0 +1,4247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MINE DE COBALT — Maquettes UI (1920x1080)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@500;600;700;800;900&family=Rubik:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       RESET & CANVAS DE PRÉSENTATION POUR IMPORT FIGMA (html.to.design)
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --slate-bg: #202226;
+      --slate-dark: #191B1E;
+      --slate-panel: #1E2024;
+      --slate-card: #272A30;
+      --slate-hover: #383B42;
+      --slate-border: #3A3F47;
+      --hazard-orange: #F58220;
+      --amber: #F59E0B;
+      --gold: #FBBF24;
+      --cobalt: #38BDF8;
+      --cobalt-deep: #0284C7;
+      --emerald: #22C55E;
+      --danger: #EF4444;
+      --text-white: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --text-dim: #6B7280;
+      --hud-pill: rgba(26, 28, 34, 0.85);
+    }
+
+    body {
+      background: #0F1115;
+      color: var(--text-white);
+      font-family: 'Outfit', 'Rubik', system-ui, -apple-system, sans-serif;
+      padding: 48px 64px 96px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 64px;
+    }
+
+    .frame-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 1920px;
+    }
+
+    .frame-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      color: #94A3B8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .frame-label-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .frame-label-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--hazard-orange);
+    }
+
+    .frame-label-dim {
+      color: #64748B;
+      font-weight: 600;
+    }
+
+    .figma-frame {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      position: relative;
+      background: #181A1F;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+      border: 1px solid #2A2E37;
+    }
+
+    /* Utilitaire touches clavier */
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 5px;
+      background: #F3F4F6;
+      color: #181A1F;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      box-shadow: 0 2px 0 #9CA3AF;
+    }
+
+    .keycap-dark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #FFFFFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    /* ==========================================================================
+       ÉCRAN 1 — MENU D'ACCUEIL (STYLE MOON SWEEPERS)
+       ========================================================================== */
+    .screen-menu {
+      background: #1E242B;
+    }
+
+    .menu-scene-bg {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 1;
+    }
+
+    /* Panneau gauche asymétrique (~33% en haut = 634px, incliné vers la gauche en descendant = 558px) */
+    .menu-sidebar-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 680px;
+      height: 1080px;
+      z-index: 4;
+    }
+
+    .menu-sidebar-svg {
+      position: absolute;
+      inset: 0;
+      width: 680px;
+      height: 1080px;
+      z-index: 1;
+    }
+
+    .menu-sidebar-content {
+      position: relative;
+      z-index: 3;
+      width: 634px;
+      height: 1080px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 58px 0 38px 0;
+      clip-path: polygon(0 0, 634px 0, 562px 1080px, 0 1080px);
+    }
+
+    /* Logo massif MINE DE COBALT */
+    .menu-logo-block {
+      padding-left: 54px;
+      padding-right: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    .logo-line {
+      display: flex;
+      align-items: center;
+      font-family: 'Rubik', 'Outfit', sans-serif;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      line-height: 0.94;
+      color: #F3F4F6;
+      -webkit-text-stroke: 8px #374151;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 7px 0 #111317) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+    }
+
+    .logo-line-top {
+      font-size: 74px;
+      letter-spacing: 0.03em;
+    }
+
+    .logo-line-bottom {
+      font-size: 86px;
+      margin-top: -2px;
+      gap: 2px;
+    }
+
+    .logo-cobalt-o {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 74px;
+      height: 74px;
+      margin: 0 -2px;
+      vertical-align: middle;
+    }
+
+    /* Navigation sans cadre */
+    .menu-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: -32px;
+      width: 100%;
+    }
+
+    .menu-nav-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 15px 48px 15px 54px;
+      color: #F3F4F6;
+      border-left: 6px solid transparent;
+    }
+
+    .menu-nav-item.is-selected {
+      background: #383B42;
+      border-left: 6px solid #F58220;
+      padding-top: 18px;
+      padding-bottom: 18px;
+      width: 100%;
+    }
+
+    .menu-nav-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 31px;
+      font-weight: 800;
+      letter-spacing: 0.035em;
+      text-transform: uppercase;
+      line-height: 1.1;
+      color: #F3F4F6;
+    }
+
+    .menu-nav-sub {
+      margin-top: 5px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #B4BAC5;
+      letter-spacing: 0.015em;
+    }
+
+    .menu-nav-sub strong {
+      color: #FBBF24;
+      font-weight: 700;
+    }
+
+    /* Bande de chantier au premier plan sur le bord incliné */
+    .menu-hazard-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 680px;
+      height: 1080px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    /* Pied du panneau gauche */
+    .menu-sidebar-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-left: 54px;
+      padding-right: 112px;
+      width: 634px;
+    }
+
+    .menu-footer-hints {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #CBD5E1;
+    }
+
+    .menu-hint-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .menu-version {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #7D8593;
+    }
+
+    /* Badge TON MINEUR sous les pieds du personnage */
+    .miner-badge {
+      position: absolute;
+      left: 1236px;
+      top: 904px;
+      z-index: 5;
+      background: rgba(24, 27, 33, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 24px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #F3F4F6;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Petites pilules discrètes en bas à droite de la scène 3D */
+    .menu-scene-corner-pills {
+      position: absolute;
+      right: 34px;
+      bottom: 30px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .scene-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(24, 27, 33, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #E5E7EB;
+    }
+
+    /* ==========================================================================
+       ÉCRAN 2 — HUD EN JEU (ÉPURÉ & FONDU FAÇON MOON SWEEPERS)
+       ========================================================================== */
+    .screen-hud {
+      background: #1C232B;
+    }
+
+    .hud-world-bg {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 1;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 4;
+      width: 1920px;
+      height: 1080px;
+      padding: 32px 38px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Réticule discret au centre */
+    .hud-crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hud-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    /* Haut-Gauche : Objectif Liberté + Timers */
+    .hud-top-left {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .hud-objective-pill {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--hud-pill);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 14px;
+      padding: 11px 18px 11px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    }
+
+    .hud-obj-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2.5px solid #FBBF24;
+      background: rgba(251, 191, 36, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hud-obj-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 340px;
+    }
+
+    .hud-obj-text {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #F9FAFB;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+    }
+
+    .hud-obj-text span {
+      color: #FBBF24;
+    }
+
+    .hud-thin-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .hud-thin-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #F59E0B, #FDE047);
+    }
+
+    .hud-timers-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    .hud-timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--hud-pill);
+      border-radius: 999px;
+      padding: 8px 16px 8px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #F3F4F6;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    }
+
+    .hud-timer-pill.is-tax {
+      border-color: rgba(245, 130, 32, 0.45);
+    }
+
+    .hud-timer-pill.is-boost {
+      border-color: rgba(56, 189, 248, 0.42);
+    }
+
+    .timer-time {
+      font-family: 'JetBrains Mono', monospace;
+      color: #FBBF24;
+    }
+
+    .timer-time-cyan {
+      font-family: 'JetBrains Mono', monospace;
+      color: #38BDF8;
+    }
+
+    /* Haut-Centre : Pilule revenu/sec */
+    .hud-top-center {
+      position: absolute;
+      top: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .hud-income-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--hud-pill);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      border-radius: 999px;
+      padding: 9px 22px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 800;
+      color: #22C55E;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Haut-Droite : Gros chiffres dorés flottants (sans panneau opaque) */
+    .hud-top-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .hud-money-display {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hud-money-value {
+      font-family: 'Rubik', 'Outfit', sans-serif;
+      font-size: 62px;
+      font-weight: 900;
+      line-height: 1;
+      color: #FBBF24;
+      letter-spacing: -0.01em;
+      -webkit-text-stroke: 3px #1E2024;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.65)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+    }
+
+    .hud-tier-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 2px;
+    }
+
+    .hud-tier-label {
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: #FFFFFF;
+      -webkit-text-stroke: 2px #181A1F;
+      paint-order: stroke fill;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    .hud-tier-bar {
+      width: 170px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(20, 22, 26, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+    }
+
+    .hud-tier-bar-fill {
+      width: 64%;
+      height: 100%;
+      background: linear-gradient(90deg, #F59E0B, #FDE047);
+    }
+
+    .hud-fps-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: #A7F3D0;
+      background: rgba(20, 24, 28, 0.72);
+      border-radius: 6px;
+      padding: 3px 8px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Bas d'écran HUD */
+    .hud-bottom-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    /* Bas-Gauche : Jauges verticales + Hotbar 5 cases */
+    .hud-bottom-left {
+      display: flex;
+      align-items: flex-end;
+      gap: 18px;
+    }
+
+    .hud-gauges-group {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .hud-bag-gauge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-bag-tag {
+      background: #F59E0B;
+      color: #181A1F;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-vertical-track {
+      position: relative;
+      width: 44px;
+      height: 162px;
+      border-radius: 12px;
+      background: var(--hud-pill);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      overflow: hidden;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud-vertical-fill-amber {
+      width: 100%;
+      height: 48%;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%);
+    }
+
+    .hud-bag-caption {
+      font-size: 12px;
+      font-weight: 800;
+      color: #F3F4F6;
+      letter-spacing: 0.05em;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+    }
+
+    .hud-jetpack-gauge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-jetpack-track {
+      width: 16px;
+      height: 162px;
+      border-radius: 999px;
+      background: var(--hud-pill);
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      padding: 3px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-jetpack-fill {
+      width: 100%;
+      height: 85%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #7DD3FC 0%, #0EA5E9 100%);
+    }
+
+    .hud-jetpack-caption {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: #7DD3FC;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+    }
+
+    /* Hotbar 5 cases carrées */
+    .hud-hotbar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-active-tool-label {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #FBBF24;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
+      padding-left: 4px;
+    }
+
+    .hud-hotbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 82px;
+      height: 82px;
+      border-radius: 14px;
+      background: var(--hud-pill);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+    }
+
+    .hotbar-slot.is-active {
+      border: 3px solid #FBBF24;
+      background: rgba(38, 34, 24, 0.9);
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25), 0 10px 24px rgba(0, 0, 0, 0.55);
+      transform: translateY(-4px);
+    }
+
+    .hotbar-num {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #9CA3AF;
+    }
+
+    .hotbar-slot.is-active .hotbar-num {
+      color: #FBBF24;
+    }
+
+    /* Losanges d'alliage dans le coin bas-droit */
+    .alloy-diamonds {
+      position: absolute;
+      bottom: 7px;
+      right: 7px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .alloy-diamond {
+      width: 7px;
+      height: 7px;
+      transform: rotate(45deg);
+      border-radius: 1px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .alloy-diamond.filled-iron { background: #CBD5E1; }
+    .alloy-diamond.filled-amber { background: #F59E0B; }
+    .alloy-diamond.filled-cobalt { background: #38BDF8; box-shadow: 0 0 6px #38BDF8; }
+
+    /* Bas-Centre : Badges de touches compacts */
+    .hud-bottom-center {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 6px;
+    }
+
+    .hud-key-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--hud-pill);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 7px 14px 7px 9px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #F3F4F6;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Bas-Droite : Pilules menus + pastille notif 3 */
+    .hud-bottom-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 4px;
+    }
+
+    .hud-action-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--hud-pill);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      padding: 12px 20px 12px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #FFFFFF;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+    }
+
+    .hud-action-pill.is-accent {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .notif-badge {
+      position: absolute;
+      top: -8px;
+      right: -6px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0284C7;
+      border: 2px solid #E0F2FE;
+      color: #FFFFFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.6);
+    }
+
+    /* ==========================================================================
+       MODALES COMMUNES — ÉCRAN 3 & ÉCRAN 4
+       ========================================================================== */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 35%, rgba(28, 35, 44, 0.72), rgba(14, 16, 20, 0.9));
+      z-index: 2;
+    }
+
+    .modal-shell {
+      position: relative;
+      z-index: 4;
+      width: 1780px;
+      height: 960px;
+      margin: 60px auto;
+      background: rgba(30, 32, 36, 0.94);
+      border: 1.5px solid #3A3F47;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72);
+    }
+
+    .modal-top-stripe {
+      height: 6px;
+      width: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #F58220 0px,
+        #F58220 14px,
+        #141414 14px,
+        #141414 28px
+      );
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 34px;
+      background: #191B1E;
+      border-bottom: 1px solid #2F333B;
+    }
+
+    .modal-title-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .modal-icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1.5px solid rgba(245, 158, 11, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-title {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #F3F4F6;
+    }
+
+    .modal-subtitle {
+      font-size: 13px;
+      font-weight: 600;
+      color: #9CA3AF;
+      margin-top: 2px;
+    }
+
+    .modal-header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header-wallet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #25282E;
+      border: 1px solid #3A3F47;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 800;
+      color: #FBBF24;
+    }
+
+    .header-cobalt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 800;
+      color: #38BDF8;
+    }
+
+    .modal-close-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #2A2D34;
+      border: 1px solid #404652;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #D1D5DB;
+    }
+
+    /* ==========================================================================
+       ÉCRAN 3 — ÉTABLI & GESTION (3 ONGLETS + VUE COMPLÈTE)
+       ========================================================================== */
+    .workbench-tabs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 34px;
+      background: #202328;
+      border-bottom: 1px solid #2F333B;
+    }
+
+    .wb-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      background: #282C33;
+      border: 1px solid #373C45;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #9CA3AF;
+    }
+
+    .wb-tab.is-active {
+      background: rgba(245, 130, 32, 0.16);
+      border: 1.5px solid #F58220;
+      color: #FFFFFF;
+    }
+
+    .wb-tab-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #E5E7EB;
+    }
+
+    .wb-tab.is-active .wb-tab-badge {
+      background: #F58220;
+      color: #141414;
+    }
+
+    .workbench-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 24px;
+      padding: 24px 34px 28px;
+      overflow: hidden;
+    }
+
+    .wb-section-card {
+      background: #24272D;
+      border: 1px solid #343942;
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wb-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #323740;
+      padding-bottom: 12px;
+    }
+
+    .wb-section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #F3F4F6;
+    }
+
+    .wb-section-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #FBBF24;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    /* Liste des 5 outils x 3 niveaux */
+    .tools-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .tool-row {
+      display: grid;
+      grid-template-columns: 240px 1fr 140px;
+      align-items: center;
+      gap: 16px;
+      background: #1E2025;
+      border: 1px solid #323740;
+      border-radius: 12px;
+      padding: 13px 16px;
+    }
+
+    .tool-row.is-featured {
+      border-color: #F59E0B;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.1), #1E2025 45%);
+    }
+
+    .tool-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .tool-icon-tile {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: #2A2E36;
+      border: 1px solid #3E4450;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .tool-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: #F3F4F6;
+    }
+
+    .tool-meta {
+      font-size: 12px;
+      font-weight: 600;
+      color: #9CA3AF;
+      margin-top: 2px;
+    }
+
+    .tool-tiers {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .tier-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #25282F;
+      border: 1px solid #353A44;
+    }
+
+    .tier-chip.is-owned {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .tier-chip.is-next {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: #F59E0B;
+    }
+
+    .tier-chip.is-locked {
+      opacity: 0.55;
+    }
+
+    .tier-chip-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #E5E7EB;
+    }
+
+    .tier-chip-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #9CA3AF;
+    }
+
+    .tier-chip.is-owned .tier-chip-sub { color: #4ADE80; }
+    .tier-chip.is-next .tier-chip-sub { color: #FBBF24; }
+
+    .btn-upgrade {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #F59E0B;
+      color: #14161A;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .btn-upgrade.is-max {
+      background: rgba(34, 197, 94, 0.18);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #4ADE80;
+    }
+
+    .btn-upgrade.is-locked {
+      background: #2A2E35;
+      border: 1px solid #3D434E;
+      color: #9CA3AF;
+    }
+
+    .btn-upgrade span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    /* Colonne droite Établi : Machines & Câbles + Trémie & Raffinage */
+    .wb-right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .machines-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .machine-card {
+      background: #1E2025;
+      border: 1px solid #323740;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .machine-card.is-wide {
+      grid-column: span 2;
+      border-color: rgba(56, 189, 248, 0.45);
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.09), #1E2025 55%);
+    }
+
+    .machine-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .machine-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #292D36;
+      border: 1px solid #3D4350;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .machine-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #F3F4F6;
+    }
+
+    .machine-stats {
+      font-size: 11px;
+      font-weight: 600;
+      color: #9CA3AF;
+      margin-top: 2px;
+    }
+
+    .machine-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .machine-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: #FBBF24;
+    }
+
+    .machine-qty {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #38BDF8;
+      background: rgba(56, 189, 248, 0.14);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    /* Comparatif Trémie & Raffinage */
+    .refining-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .ore-option-card {
+      background: #1E2025;
+      border: 1.5px solid #353B45;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ore-option-card.is-refined {
+      border-color: #38BDF8;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.12), #1E2025 70%);
+    }
+
+    .ore-option-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ore-badge-raw {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #333842;
+      color: #D1D5DB;
+    }
+
+    .ore-badge-pure {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #0284C7;
+      color: #FFFFFF;
+    }
+
+    .ore-price-big {
+      font-family: 'Rubik', sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      color: #FBBF24;
+      line-height: 1;
+    }
+
+    .ore-price-big small {
+      font-size: 14px;
+      font-weight: 700;
+      color: #9CA3AF;
+    }
+
+    .ore-bullets {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #CBD5E1;
+    }
+
+    .ore-bullet-warn {
+      color: #FCA5A5;
+      font-weight: 700;
+    }
+
+    .ore-bullet-ok {
+      color: #86EFAC;
+    }
+
+    .ore-cta {
+      margin-top: 4px;
+      text-align: center;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .ore-cta-raw {
+      background: #323741;
+      color: #F3F4F6;
+    }
+
+    .ore-cta-pure {
+      background: #38BDF8;
+      color: #0F172A;
+    }
+
+    /* ==========================================================================
+       ÉCRAN 4 — PARAMÈTRES & STATISTIQUES DE L'ENCLOS
+       ========================================================================== */
+    .settings-stats-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      padding: 28px 34px 30px;
+    }
+
+    .column-panel {
+      background: #24272D;
+      border: 1px solid #343942;
+      border-radius: 16px;
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .setting-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .setting-group-label {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #F59E0B;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      background: #1D2025;
+      border: 1px solid #30353E;
+      border-radius: 12px;
+      padding: 13px 18px;
+    }
+
+    .setting-label {
+      font-size: 15px;
+      font-weight: 700;
+      color: #F3F4F6;
+    }
+
+    .setting-desc {
+      font-size: 12px;
+      color: #9CA3AF;
+      margin-top: 2px;
+    }
+
+    /* Sélecteur segmenté Faible / Moyen / Élevé */
+    .segmented-control {
+      display: inline-flex;
+      background: #14161A;
+      border: 1px solid #343942;
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      padding: 8px 18px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #9CA3AF;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .seg-btn.is-active {
+      background: #F58220;
+      color: #141414;
+    }
+
+    /* Sliders CSS propres */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 280px;
+    }
+
+    .slider-track {
+      position: relative;
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: #30353F;
+    }
+
+    .slider-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #F58220, #FBBF24);
+    }
+
+    .slider-fill-cyan {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284C7, #38BDF8);
+    }
+
+    .slider-thumb {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid #F58220;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .slider-thumb-cyan {
+      border-color: #38BDF8;
+    }
+
+    .slider-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: #E5E7EB;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    /* Toggle Switch */
+    .toggle-pill {
+      width: 52px;
+      height: 28px;
+      border-radius: 999px;
+      background: #22C55E;
+      padding: 3px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .toggle-pill.is-off {
+      background: #373D47;
+      justify-content: flex-start;
+    }
+
+    .toggle-knob {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Statistiques droite */
+    .freedom-card {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), #1D2025 65%);
+      border: 1.5px solid rgba(245, 158, 11, 0.45);
+      border-radius: 14px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .freedom-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .freedom-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #FBBF24;
+    }
+
+    .freedom-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      font-weight: 800;
+      color: #FFFFFF;
+    }
+
+    .freedom-amount {
+      font-family: 'Rubik', sans-serif;
+      font-size: 38px;
+      font-weight: 900;
+      color: #FFFFFF;
+      line-height: 1;
+    }
+
+    .freedom-amount span {
+      font-size: 20px;
+      font-weight: 700;
+      color: #9CA3AF;
+    }
+
+    .freedom-bar-track {
+      height: 14px;
+      border-radius: 999px;
+      background: #14161A;
+      border: 1px solid #353A44;
+      overflow: hidden;
+    }
+
+    .freedom-bar-fill {
+      width: 14.25%;
+      min-width: 68px;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #F58220, #FDE047);
+    }
+
+    .freedom-milestones {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #9CA3AF;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: #1D2025;
+      border: 1px solid #30353E;
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9CA3AF;
+    }
+
+    .kpi-value {
+      font-family: 'Rubik', sans-serif;
+      font-size: 30px;
+      font-weight: 900;
+      color: #F3F4F6;
+      line-height: 1.05;
+    }
+
+    .kpi-value.cobalt { color: #38BDF8; }
+    .kpi-value.amber { color: #FBBF24; }
+    .kpi-value.emerald { color: #4ADE80; }
+
+    .kpi-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: #7D8593;
+    }
+
+    /* Taux de destruction de la plaine */
+    .destruction-card {
+      background: #1D2025;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .destruction-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .destruction-title {
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #F3F4F6;
+    }
+
+    .destruction-rate {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      font-weight: 800;
+      color: #F87171;
+    }
+
+    .stacked-bar {
+      display: flex;
+      height: 16px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #14161A;
+      gap: 3px;
+    }
+
+    .bar-seg-grass { width: 66%; background: #4ADE80; }
+    .bar-seg-quarry { width: 22%; background: #F59E0B; }
+    .bar-seg-polluted { width: 12%; background: #EF4444; }
+
+    .destruction-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #CBD5E1;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .modal-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 34px;
+      background: #191B1E;
+      border-top: 1px solid #2F333B;
+    }
+
+    .btn-primary {
+      background: #F58220;
+      color: #141414;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 12px 26px;
+      border-radius: 10px;
+    }
+
+    .btn-secondary {
+      background: #2A2E35;
+      border: 1px solid #404652;
+      color: #E5E7EB;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 12px 22px;
+      border-radius: 10px;
+    }
+
+    /* ==========================================================================
+       ÉCRAN 5 — MENU PAUSE (STYLE MOON SWEEPERS)
+       ========================================================================== */
+    .screen-pause {
+      background: #14171D;
+    }
+
+    .pause-dim-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(16, 18, 22, 0.88) 0%, rgba(16, 18, 22, 0.56) 55%, rgba(16, 18, 22, 0.72) 100%);
+      z-index: 2;
+    }
+
+    .pause-header-block {
+      padding-left: 54px;
+      padding-right: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .pause-pill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(245, 130, 32, 0.16);
+      border: 1.5px solid #F58220;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #FBBF24;
+    }
+
+    .pause-big-title {
+      font-family: 'Rubik', 'Outfit', sans-serif;
+      font-size: 76px;
+      font-weight: 900;
+      line-height: 0.96;
+      letter-spacing: 0.03em;
+      color: #F3F4F6;
+      -webkit-text-stroke: 7px #374151;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 6px 0 #111317);
+    }
+
+    .pause-session-sub {
+      font-size: 14px;
+      font-weight: 600;
+      color: #9CA3AF;
+    }
+
+    .pause-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .pause-nav .menu-nav-item {
+      padding: 13px 48px 13px 54px;
+    }
+
+    .pause-nav .menu-nav-item.is-selected {
+      padding-top: 16px;
+      padding-bottom: 16px;
+    }
+
+    .pause-nav .menu-nav-title {
+      font-size: 27px;
+    }
+
+    .pause-nav-danger .menu-nav-title {
+      color: #FCA5A5;
+    }
+
+    /* Carte flottante récapitulative à droite dans la pause */
+    .pause-right-zone {
+      position: absolute;
+      left: 740px;
+      right: 76px;
+      top: 0;
+      bottom: 0;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 20px;
+    }
+
+    .pause-status-card {
+      width: 560px;
+      background: rgba(26, 29, 35, 0.92);
+      border: 1.5px solid #3A3F47;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+    }
+
+    .pause-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 24px;
+      background: #1A1C21;
+      border-bottom: 1px solid #2E323A;
+    }
+
+    .pause-card-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #F3F4F6;
+    }
+
+    .pause-save-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #4ADE80;
+    }
+
+    .pause-save-dot i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22C55E;
+      display: inline-block;
+    }
+
+    .pause-card-body {
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .pause-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .pause-mini-box {
+      background: #22252C;
+      border: 1px solid #343944;
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pause-mini-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #9CA3AF;
+    }
+
+    .pause-mini-val {
+      font-family: 'Rubik', sans-serif;
+      font-size: 24px;
+      font-weight: 900;
+      color: #F3F4F6;
+    }
+
+    .pause-mini-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: #9CA3AF;
+    }
+
+    .pause-save-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 12px;
+    }
+
+    .pause-save-info {
+      font-size: 13px;
+      font-weight: 600;
+      color: #CBD5E1;
+    }
+
+    .pause-save-btn {
+      background: #38BDF8;
+      color: #0F172A;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 9px 14px;
+      border-radius: 8px;
+    }
+
+    /* ==========================================================================
+       ÉCRAN 6 — COMMENT JOUER (MANUEL DU DÉTENU MINEUR)
+       ========================================================================== */
+    .htp-body {
+      flex: 1;
+      padding: 24px 34px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .htp-loop-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+
+    .htp-step-card {
+      background: #24272D;
+      border: 1px solid #353A44;
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+    }
+
+    .htp-step-card.is-gold {
+      border-color: rgba(251, 191, 36, 0.5);
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.1), #24272D 65%);
+    }
+
+    .htp-step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .htp-step-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #F59E0B;
+      background: rgba(245, 158, 11, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .htp-step-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #1B1E23;
+      border: 1px solid #383E49;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .htp-step-title {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #F3F4F6;
+    }
+
+    .htp-step-desc {
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #CBD5E1;
+      font-weight: 500;
+    }
+
+    .htp-bottom-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 24px;
+    }
+
+    .controls-table {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .control-item {
+      background: #1D2025;
+      border: 1px solid #30353E;
+      border-radius: 11px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .control-keys {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .control-action {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #E5E7EB;
+    }
+
+    .tips-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .tip-card {
+      background: #1D2025;
+      border: 1px solid #323741;
+      border-left: 5px solid #38BDF8;
+      border-radius: 12px;
+      padding: 15px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .tip-card.is-warn { border-left-color: #F58220; }
+    .tip-card.is-danger { border-left-color: #EF4444; }
+
+    .tip-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #F3F4F6;
+    }
+
+    .tip-text {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #B4BAC5;
+      font-weight: 500;
+    }
+
+    /* ==========================================================================
+       ÉCRAN 7 — MENU PARAMÈTRES DÉDIÉ & COMPLET
+       ========================================================================== */
+    .settings-full-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      overflow: hidden;
+    }
+
+    .settings-cat-sidebar {
+      background: #1A1C21;
+      border-right: 1px solid #2F333B;
+      padding: 22px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .settings-cat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 24px 15px 28px;
+      border-left: 5px solid transparent;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #9CA3AF;
+    }
+
+    .settings-cat-item.is-active {
+      background: #2C3038;
+      border-left-color: #F58220;
+      color: #FFFFFF;
+    }
+
+    .settings-cat-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6B7280;
+    }
+
+    .settings-cat-item.is-active .settings-cat-meta {
+      color: #FBBF24;
+    }
+
+    .settings-detail-grid {
+      padding: 24px 30px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      overflow: hidden;
+    }
+
+    .select-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: #14161A;
+      border: 1px solid #3A404B;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #F3F4F6;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       ÉCRAN 1 — MENU D'ACCUEIL (CALQUÉ SUR MOON SWEEPERS)
+       ======================================================================== -->
+  <div class="frame-wrapper">
+    <div class="frame-label">
+      <div class="frame-label-tag">
+        <span class="frame-label-dot"></span>
+        <span>01 / Menu d'Accueil — Mine de Cobalt (Style Moon Sweepers)</span>
+      </div>
+      <span class="frame-label-dim">1920 × 1080 px</span>
+    </div>
+
+    <section class="figma-frame screen-menu" id="screen-1-menu">
+      <!-- SCÈNE 3D VECTORIELLE À DROITE (~67 %) : ENCLOS INDUSTRIEL, TRÉMIE, FOREUSE & MINEUR -->
+      <svg class="menu-scene-bg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="skyWarm" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2D4259" />
+            <stop offset="42%" stop-color="#6B879E" />
+            <stop offset="78%" stop-color="#D9A875" />
+            <stop offset="100%" stop-color="#E7C294" />
+          </linearGradient>
+          <linearGradient id="concreteWall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#767D87" />
+            <stop offset="55%" stop-color="#5E656E" />
+            <stop offset="100%" stop-color="#4A5058" />
+          </linearGradient>
+          <linearGradient id="concreteSide" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#4B5159" />
+            <stop offset="100%" stop-color="#3C4148" />
+          </linearGradient>
+          <linearGradient id="groundPlain" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7D8C5C" />
+            <stop offset="30%" stop-color="#8B7E64" />
+            <stop offset="68%" stop-color="#7A6D57" />
+            <stop offset="100%" stop-color="#5D5446" />
+          </linearGradient>
+          <linearGradient id="cobaltGlow" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#7DD3FC" />
+            <stop offset="50%" stop-color="#38BDF8" />
+            <stop offset="100%" stop-color="#0284C7" />
+          </linearGradient>
+          <pattern id="wallHazard" width="32" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="16" height="24" fill="#181A1E" />
+            <rect x="16" width="16" height="24" fill="#F58220" />
+          </pattern>
+          <radialGradient id="sunHalo" cx="76%" cy="20%" r="34%">
+            <stop offset="0%" stop-color="#FFF4D6" stop-opacity="0.72" />
+            <stop offset="45%" stop-color="#F59E0B" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <!-- Ciel chaud industriel -->
+        <rect x="0" y="0" width="1920" height="620" fill="url(#skyWarm)" />
+        <rect x="500" y="0" width="1420" height="620" fill="url(#sunHalo)" />
+        <!-- Soleil doux -->
+        <circle cx="1510" cy="185" r="56" fill="#FFF7DF" opacity="0.88" />
+        <circle cx="1510" cy="185" r="95" fill="#FDE68A" opacity="0.24" />
+
+        <!-- Silhouette lointaine de miradors & grues hors de l'enclos -->
+        <g opacity="0.38" fill="#2A3440">
+          <rect x="760" y="160" width="14" height="170" />
+          <polygon points="736,162 798,162 786,124 748,124" />
+          <rect x="1685" y="145" width="16" height="190" />
+          <polygon points="1655,148 1730,148 1718,108 1668,108" />
+          <path d="M1060 320 L1185 205 L1315 268 L1490 198 L1660 280 L1920 230 L1920 380 L1060 380 Z" fill="#3D4C5C" opacity="0.55" />
+        </g>
+
+        <!-- Hauts murs en béton de l'enclos (fond + perspective droite) -->
+        <polygon points="560,295 1545,295 1545,565 560,565" fill="url(#concreteWall)" />
+        <!-- Joints de panneaux béton -->
+        <g stroke="#444A52" stroke-width="3" opacity="0.7">
+          <line x1="720" y1="295" x2="720" y2="565" />
+          <line x1="880" y1="295" x2="880" y2="565" />
+          <line x1="1040" y1="295" x2="1040" y2="565" />
+          <line x1="1200" y1="295" x2="1200" y2="565" />
+          <line x1="1360" y1="295" x2="1360" y2="565" />
+        </g>
+        <!-- Couronnement + clôture électrique au sommet du mur -->
+        <rect x="560" y="286" width="985" height="14" fill="#8B929C" />
+        <g stroke="#2C323A" stroke-width="3">
+          <line x1="640" y1="286" x2="628" y2="246" />
+          <line x1="800" y1="286" x2="788" y2="246" />
+          <line x1="960" y1="286" x2="948" y2="246" />
+          <line x1="1120" y1="286" x2="1108" y2="246" />
+          <line x1="1280" y1="286" x2="1268" y2="246" />
+          <line x1="1440" y1="286" x2="1428" y2="246" />
+        </g>
+        <line x1="560" y1="254" x2="1540" y2="254" stroke="#30363F" stroke-width="2" />
+        <line x1="560" y1="268" x2="1540" y2="268" stroke="#30363F" stroke-width="2" />
+
+        <!-- Mur latéral droit en perspective -->
+        <polygon points="1545,295 1920,175 1920,690 1545,565" fill="url(#concreteSide)" />
+        <polygon points="1545,286 1920,162 1920,178 1545,298" fill="#6F7680" />
+
+        <!-- Bande rayée orange/noir à la base des murs en béton -->
+        <rect x="560" y="534" width="985" height="31" fill="url(#wallHazard)" />
+        <polygon points="1545,534 1920,648 1920,690 1545,565" fill="url(#wallHazard)" />
+
+        <!-- TRÉMIE MURALE DES GEÔLIERS intégrée au mur de fond -->
+        <g id="jailers-hopper">
+          <!-- Caisson acier encastré -->
+          <rect x="748" y="346" width="242" height="218" rx="6" fill="#2B3038" stroke="#181B20" stroke-width="4" />
+          <rect x="762" y="360" width="214" height="38" rx="4" fill="#1D2026" />
+          <!-- Enseigne trémie -->
+          <rect x="774" y="368" width="14" height="22" rx="3" fill="#F58220" />
+          <text x="800" y="385" fill="#F3F4F6" font-family="JetBrains Mono, monospace" font-size="14" font-weight="800" letter-spacing="1.2">TRÉMIE #04</text>
+          <!-- Gyrophare ambre -->
+          <rect x="944" y="330" width="26" height="16" rx="4" fill="#3B414B" />
+          <path d="M948 330 Q957 310 966 330 Z" fill="#F59E0B" />
+          <circle cx="957" cy="322" r="18" fill="#F59E0B" opacity="0.28" />
+          <!-- Bouche de déversement / goulotte -->
+          <polygon points="776,416 962,416 942,510 796,510" fill="#17191E" stroke="#454C56" stroke-width="4" />
+          <!-- Grilles métalliques internes -->
+          <line x1="818" y1="418" x2="824" y2="508" stroke="#363C46" stroke-width="4" />
+          <line x1="869" y1="418" x2="869" y2="508" stroke="#363C46" stroke-width="4" />
+          <line x1="920" y1="418" x2="914" y2="508" stroke="#363C46" stroke-width="4" />
+          <!-- Bac collecteur en saillie -->
+          <polygon points="764,504 974,504 992,576 746,576" fill="#3D434D" stroke="#1B1E24" stroke-width="4" />
+          <rect x="766" y="514" width="206" height="16" fill="url(#wallHazard)" />
+          <!-- Lueur cobalt dans la trémie -->
+          <polygon points="826,502 856,478 886,502" fill="#38BDF8" />
+          <polygon points="870,502 900,484 920,502" fill="#7DD3FC" />
+        </g>
+
+        <!-- SOL DE LA PLAINE / CARRIÈRE EN EXPLOITATION -->
+        <polygon points="540,564 1545,564 1920,688 1920,1080 540,1080" fill="url(#groundPlain)" />
+        <!-- Zone herbeuse résiduelle en arrière-plan -->
+        <path d="M560 564 L1545 564 L1685 628 Q1320 650 970 618 Q740 605 560 640 Z" fill="#6F8654" opacity="0.82" />
+        <!-- Cratère / fosse de minage en bas à gauche de la scène -->
+        <ellipse cx="890" cy="795" rx="220" ry="74" fill="#463E34" />
+        <ellipse cx="890" cy="806" rx="176" ry="52" fill="#2E2924" />
+        <!-- Cristaux de cobalt bleu électrique dans la roche excavée -->
+        <g id="cobalt-vein">
+          <polygon points="815,818 830,762 852,812" fill="url(#cobaltGlow)" />
+          <polygon points="840,824 862,750 882,818" fill="#7DD3FC" />
+          <polygon points="870,825 894,774 910,822" fill="#0284C7" />
+          <polygon points="928,810 946,770 960,812" fill="#38BDF8" />
+          <ellipse cx="866" cy="805" rx="90" ry="26" fill="#38BDF8" opacity="0.18" />
+        </g>
+
+        <!-- Cailloux stylisés façon maquette -->
+        <ellipse cx="1085" cy="952" rx="44" ry="18" fill="#635C52" />
+        <path d="M1044 952 Q1082 918 1126 952 Z" fill="#8B8376" />
+        <ellipse cx="1640" cy="870" rx="58" ry="22" fill="#544E45" />
+        <path d="M1586 870 Q1638 824 1696 870 Z" fill="#7F776A" />
+
+        <!-- CÂBLE LOGISTIQUE (Path3D) reliant la Foreuse à la Trémie -->
+        <path d="M976 558 C1085 640, 1290 665, 1460 582" fill="none" stroke="#181B20" stroke-width="11" stroke-linecap="round" />
+        <path d="M976 558 C1085 640, 1290 665, 1460 582" fill="none" stroke="#F59E0B" stroke-width="3" stroke-dasharray="14 14" stroke-linecap="round" />
+        <!-- Poteau relais câble -->
+        <rect x="1158" y="592" width="12" height="58" fill="#323740" />
+        <circle cx="1164" cy="592" r="7" fill="#38BDF8" />
+
+        <!-- FOREUSE AUTOMATIQUE À DROITE (Style maquette industrielle) -->
+        <g id="drill-machine" transform="translate(1435, 452)">
+          <!-- Ombre au sol -->
+          <ellipse cx="152" cy="282" rx="145" ry="38" fill="#23201B" opacity="0.45" />
+          <!-- Châssis / Chenilles -->
+          <rect x="28" y="218" width="238" height="62" rx="28" fill="#202329" stroke="#121417" stroke-width="5" />
+          <circle cx="64" cy="249" r="21" fill="#4B525E" stroke="#1A1D22" stroke-width="4" />
+          <circle cx="147" cy="249" r="21" fill="#4B525E" stroke="#1A1D22" stroke-width="4" />
+          <circle cx="230" cy="249" r="21" fill="#4B525E" stroke="#1A1D22" stroke-width="4" />
+          <!-- Corps principal blanc cassé + orange chantier -->
+          <rect x="46" y="74" width="206" height="152" rx="18" fill="#E5E7EB" stroke="#23272E" stroke-width="5" />
+          <rect x="46" y="156" width="206" height="44" fill="#F58220" />
+          <!-- Grille aération + logo foreuse -->
+          <rect x="74" y="96" width="84" height="44" rx="8" fill="#2A2F37" />
+          <line x1="86" y1="108" x2="146" y2="108" stroke="#57606F" stroke-width="4" />
+          <line x1="86" y1="120" x2="146" y2="120" stroke="#57606F" stroke-width="4" />
+          <line x1="86" y1="132" x2="146" y2="132" stroke="#57606F" stroke-width="4" />
+          <!-- Réservoir cobalt transparent -->
+          <rect x="176" y="94" width="54" height="50" rx="8" fill="#0F172A" stroke="#38BDF8" stroke-width="3" />
+          <rect x="182" y="114" width="42" height="24" rx="4" fill="#38BDF8" />
+          <!-- Mât et tête foreuse conique -->
+          <rect x="10" y="24" width="38" height="196" rx="8" fill="#3A404B" stroke="#181B20" stroke-width="4" />
+          <polygon points="8,220 50,220 29,296" fill="#94A3B8" stroke="#1E2228" stroke-width="4" />
+          <line x1="14" y1="242" x2="44" y2="250" stroke="#334155" stroke-width="4" />
+          <line x1="18" y1="262" x2="40" y2="268" stroke="#334155" stroke-width="4" />
+          <!-- Antenne + balise -->
+          <line x1="224" y1="74" x2="224" y2="22" stroke="#2D323A" stroke-width="5" />
+          <circle cx="224" cy="20" r="9" fill="#38BDF8" />
+        </g>
+
+        <!-- PERSONNAGE PRINCIPAL : TON MINEUR (Proportions stylisées façon Moon Sweepers) -->
+        <g id="miner-character" transform="translate(1152, 232)">
+          <!-- Ombre portée douce au sol -->
+          <ellipse cx="162" cy="636" rx="118" ry="30" fill="#1D1A15" opacity="0.48" />
+
+          <!-- PIOCHE tenue par la main gauche du personnage (à gauche de l'image) -->
+          <g id="miner-pickaxe">
+            <!-- Manche bois/composite -->
+            <rect x="30" y="345" width="16" height="275" rx="6" fill="#8C5A32" stroke="#241911" stroke-width="4" />
+            <rect x="28" y="362" width="20" height="36" rx="4" fill="#2A2E36" />
+            <!-- Tête de pioche en acier + pointe cobalt -->
+            <path d="M-24 584 Q38 564 102 588 L90 612 Q38 594 -18 608 Z" fill="#475569" stroke="#181B20" stroke-width="4" />
+            <polygon points="-24,584 -42,598 -18,608" fill="#38BDF8" stroke="#181B20" stroke-width="3" />
+            <polygon points="102,588 122,602 90,612" fill="#38BDF8" stroke="#181B20" stroke-width="3" />
+            <rect x="24" y="572" width="28" height="34" rx="5" fill="#F59E0B" stroke="#181B20" stroke-width="3" />
+          </g>
+
+          <!-- Jambes & Bottes de chantier -->
+          <rect x="106" y="424" width="54" height="158" rx="22" fill="#373D47" stroke="#191C21" stroke-width="5" />
+          <rect x="172" y="424" width="54" height="158" rx="22" fill="#373D47" stroke="#191C21" stroke-width="5" />
+          <!-- Genouillères ambre -->
+          <rect x="104" y="476" width="58" height="24" rx="8" fill="#F58220" stroke="#191C21" stroke-width="4" />
+          <rect x="170" y="476" width="58" height="24" rx="8" fill="#F58220" stroke="#191C21" stroke-width="4" />
+          <!-- Bottes lourdes -->
+          <rect x="96" y="566" width="68" height="62" rx="18" fill="#23262C" stroke="#121417" stroke-width="5" />
+          <rect x="168" y="566" width="68" height="62" rx="18" fill="#23262C" stroke="#121417" stroke-width="5" />
+          <rect x="96" y="610" width="68" height="18" rx="6" fill="#4B525E" />
+          <rect x="168" y="610" width="68" height="18" rx="6" fill="#4B525E" />
+
+          <!-- Torse / Combinaison industrielle -->
+          <rect x="92" y="218" width="148" height="218" rx="44" fill="#ECEFF4" stroke="#1E2228" stroke-width="5" />
+          <!-- Plastron utilitaire gris ardoise + boutons -->
+          <rect x="116" y="254" width="100" height="76" rx="14" fill="#333942" stroke="#1B1F24" stroke-width="4" />
+          <rect x="132" y="272" width="24" height="16" rx="4" fill="#38BDF8" />
+          <rect x="166" y="272" width="34" height="16" rx="4" fill="#F59E0B" />
+          <circle cx="144" cy="308" r="8" fill="#94A3B8" />
+          <circle cx="172" cy="308" r="8" fill="#94A3B8" />
+          <circle cx="196" cy="308" r="8" fill="#22C55E" />
+          <!-- Ceinture utilitaire -->
+          <rect x="88" y="388" width="156" height="32" rx="10" fill="#2A2F38" stroke="#16181D" stroke-width="4" />
+          <rect x="148" y="385" width="36" height="38" rx="7" fill="#F59E0B" stroke="#16181D" stroke-width="4" />
+
+          <!-- Bras gauche (tenant le manche de pioche) -->
+          <path d="M96 246 Q48 278 46 350" fill="none" stroke="#ECEFF4" stroke-width="42" stroke-linecap="round" />
+          <path d="M96 246 Q48 278 46 350" fill="none" stroke="#1E2228" stroke-width="5" stroke-linecap="round" />
+          <rect x="26" y="330" width="44" height="44" rx="18" fill="#2D323A" stroke="#14161A" stroke-width="4" />
+          <!-- Brassard orange -->
+          <rect x="44" y="274" width="36" height="18" rx="6" transform="rotate(-35 62 283)" fill="#F58220" stroke="#1E2228" stroke-width="3" />
+
+          <!-- Bras droit -->
+          <path d="M236 246 Q278 298 268 394" fill="none" stroke="#ECEFF4" stroke-width="42" stroke-linecap="round" />
+          <rect x="246" y="378" width="44" height="46" rx="18" fill="#2D323A" stroke="#14161A" stroke-width="4" />
+          <rect x="246" y="286" width="36" height="18" rx="6" transform="rotate(24 264 295)" fill="#F58220" stroke="#1E2228" stroke-width="3" />
+
+          <!-- Casque de mineur + Visière sombre avec yeux lumineux cobalt -->
+          <rect x="98" y="72" width="136" height="132" rx="54" fill="#F59E0B" stroke="#1E2228" stroke-width="5" />
+          <!-- Visière / Coque frontale -->
+          <path d="M92 126 Q166 106 240 126" fill="none" stroke="#D97706" stroke-width="10" stroke-linecap="round" />
+          <!-- Lampe frontale sur le casque -->
+          <rect x="142" y="54" width="48" height="34" rx="10" fill="#2D323A" stroke="#16181D" stroke-width="4" />
+          <circle cx="166" cy="71" r="11" fill="#FEF08A" />
+          <circle cx="166" cy="71" r="24" fill="#FEF08A" opacity="0.28" />
+          <!-- Visière masque -->
+          <rect x="114" y="114" width="104" height="74" rx="34" fill="#181C23" stroke="#374151" stroke-width="4" />
+          <!-- Yeux stylisés lumineux bleu cobalt -->
+          <rect x="137" y="138" width="18" height="24" rx="9" fill="#7DD3FC" />
+          <rect x="177" y="138" width="18" height="24" rx="9" fill="#7DD3FC" />
+          <!-- Reflet visière -->
+          <path d="M126 126 Q148 118 176 124" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.28" />
+        </g>
+      </svg>
+
+      <!-- Badge arrondi sombre TON MINEUR sous les pieds -->
+      <div class="miner-badge">TON MINEUR</div>
+
+      <!-- Pilules discrètes en bas à droite -->
+      <div class="menu-scene-corner-pills">
+        <div class="scene-pill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <polygon points="12,2 21,9 17,21 7,21 3,9" fill="#38BDF8" />
+          </svg>
+          <span>Objectif : 1 000 000 €</span>
+        </div>
+        <div class="scene-pill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="#F59E0B" stroke-width="2.5" />
+            <path d="M12 7v5l3 2" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" />
+          </svg>
+          <span>Enclos #04 — Actif</span>
+        </div>
+      </div>
+
+      <!-- PANNEAU GAUCHE INCLINÉ (33 % en haut -> incliné vers la gauche en descendant) -->
+      <div class="menu-sidebar-layer">
+        <!-- Fond ardoise mat + texture discrète de grains sombres -->
+        <svg class="menu-sidebar-svg" viewBox="0 0 680 1080" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="slateGrain" width="64" height="64" patternUnits="userSpaceOnUse">
+              <rect width="64" height="64" fill="#202226" />
+              <circle cx="12" cy="14" r="3" fill="#191B1E" />
+              <circle cx="46" cy="10" r="2.2" fill="#191B1E" />
+              <circle cx="28" cy="36" r="4" fill="#191B1E" />
+              <circle cx="54" cy="48" r="2.6" fill="#191B1E" />
+              <circle cx="10" cy="54" r="2" fill="#191B1E" />
+              <ellipse cx="40" cy="24" rx="3" ry="1.8" fill="#191B1E" />
+            </pattern>
+            <clipPath id="sidebarClip">
+              <polygon points="0,0 634,0 562,1080 0,1080" />
+            </clipPath>
+          </defs>
+          <!-- Ombre douce projetée sur la scène 3D -->
+          <polygon points="634,0 676,0 604,1080 562,1080" fill="#000000" opacity="0.32" />
+          <!-- Panneau plein hauteur gris ardoise mat -->
+          <polygon points="0,0 634,0 562,1080 0,1080" fill="url(#slateGrain)" />
+        </svg>
+
+        <!-- Contenu du panneau gauche -->
+        <div class="menu-sidebar-content">
+          <!-- LOGO HAUT-GAUCHE -->
+          <header class="menu-logo-block">
+            <div class="logo-line logo-line-top">MINE DE</div>
+            <div class="logo-line logo-line-bottom">
+              <span>C</span>
+              <span class="logo-cobalt-o">
+                <svg width="74" height="74" viewBox="0 0 74 74" xmlns="http://www.w3.org/2000/svg">
+                  <!-- Anneau O épais blanc cassé avec contour gris foncé -->
+                  <circle cx="37" cy="37" r="29" fill="#374151" />
+                  <circle cx="37" cy="37" r="25" fill="#F3F4F6" />
+                  <circle cx="37" cy="37" r="14" fill="#202226" />
+                  <!-- Cristal bleu cobalt intégré dans le O -->
+                  <polygon points="37,14 48,30 43,53 31,53 26,30" fill="#38BDF8" stroke="#1E293B" stroke-width="2.2" />
+                  <polygon points="37,14 48,30 37,35" fill="#BAE6FD" />
+                  <polygon points="37,35 48,30 43,53 37,48" fill="#0284C7" />
+                </svg>
+              </span>
+              <span>BALT</span>
+            </div>
+          </header>
+
+          <!-- NAVIGATION TYPOGRAPHIQUE SANS CADRE -->
+          <nav class="menu-nav" aria-label="Menu principal">
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">CONTINUER LA PARTIE</div>
+              <div class="menu-nav-sub">Emplacement 1 • Solde : <strong>14 250 €</strong> • Prof. 12.5 m</div>
+            </div>
+
+            <div class="menu-nav-item is-selected">
+              <div class="menu-nav-title">NOUVELLE PARTIE</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">STATISTIQUES</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">PARAMÈTRES</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">COMMENT JOUER</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">QUITTER LE JEU</div>
+            </div>
+          </nav>
+
+          <!-- PIED DU PANNEAU GAUCHE -->
+          <footer class="menu-sidebar-footer">
+            <div class="menu-footer-hints">
+              <span class="menu-hint-group">
+                <span class="keycap">↑</span>
+                <span class="keycap">↓</span>
+                <span>Choisir</span>
+              </span>
+              <span class="menu-hint-group">
+                <span class="keycap">Entrée</span>
+                <span>Sélectionner</span>
+              </span>
+            </div>
+            <span class="menu-version">v0.1.0</span>
+          </footer>
+        </div>
+
+        <!-- BANDE DE CHANTIER INCLINÉE (NOIR #141414 / ORANGE VIF #F58220) AU-DESSUS DU BORD DROIT -->
+        <svg class="menu-hazard-overlay" viewBox="0 0 680 1080" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="sidebarHazard" width="38" height="38" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
+              <rect width="19" height="38" fill="#141414" />
+              <rect x="19" width="19" height="38" fill="#F58220" />
+            </pattern>
+          </defs>
+          <!-- Bande inclinée exactement calée sur le polygone du panneau gauche -->
+          <polygon points="622,0 648,0 576,1080 550,1080" fill="url(#sidebarHazard)" />
+          <line x1="622" y1="0" x2="550" y2="1080" stroke="#111316" stroke-width="2" />
+          <line x1="648" y1="0" x2="576" y2="1080" stroke="#111316" stroke-width="2" />
+        </svg>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       ÉCRAN 2 — HUD EN JEU (ÉPURÉ & FONDU FAÇON MOON SWEEPERS)
+       ======================================================================== -->
+  <div class="frame-wrapper">
+    <div class="frame-label">
+      <div class="frame-label-tag">
+        <span class="frame-label-dot"></span>
+        <span>02 / HUD en Jeu — Minimaliste & Fondu</span>
+      </div>
+      <span class="frame-label-dim">1920 × 1080 px</span>
+    </div>
+
+    <section class="figma-frame screen-hud" id="screen-2-hud">
+      <!-- FOND DE SCÈNE IN-GAME : CARRIÈRE EN MARCHING CUBES + VEINE COBALT -->
+      <svg class="hud-world-bg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="hudSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3A5C7C" />
+            <stop offset="55%" stop-color="#8FAEC2" />
+            <stop offset="100%" stop-color="#E8C698" />
+          </linearGradient>
+          <linearGradient id="rockSlope" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#6F7F52" />
+            <stop offset="16%" stop-color="#766450" />
+            <stop offset="48%" stop-color="#524D4A" />
+            <stop offset="100%" stop-color="#2E2D30" />
+          </linearGradient>
+          <radialGradient id="cobaltCaveLight" cx="50%" cy="54%" r="36%">
+            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="hudTopVignette" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0B0E14" stop-opacity="0.52" />
+            <stop offset="100%" stop-color="#0B0E14" stop-opacity="0" />
+          </linearGradient>
+          <pattern id="hudWallHazard" width="32" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="16" height="24" fill="#181A1E" />
+            <rect x="16" width="16" height="24" fill="#F58220" />
+          </pattern>
+        </defs>
+
+        <!-- Ciel et mur d'enclos à l'horizon -->
+        <rect x="0" y="0" width="1920" height="390" fill="url(#hudSky)" />
+        <rect x="0" y="235" width="1920" height="120" fill="#5D646E" />
+        <rect x="0" y="335" width="1920" height="18" fill="url(#hudWallHazard)" />
+
+        <!-- Collines / carrière excavée en strates -->
+        <path d="M0 340 Q420 300 840 355 Q1340 410 1920 320 L1920 1080 L0 1080 Z" fill="url(#rockSlope)" />
+        <!-- Parois de la fosse Marching Cubes -->
+        <path d="M0 440 Q320 510 590 480 Q960 620 1320 490 Q1620 450 1920 520 L1920 1080 L0 1080 Z" fill="#444140" />
+        <path d="M0 640 Q460 720 960 660 Q1460 610 1920 710 L1920 1080 L0 1080 Z" fill="#2F2E32" />
+
+        <!-- Lueur des cristaux de cobalt au centre du champ de vision -->
+        <rect x="0" y="0" width="1920" height="1080" fill="url(#cobaltCaveLight)" />
+        <g transform="translate(810, 470)">
+          <polygon points="75,180 112,62 152,175" fill="#38BDF8" stroke="#0C4A6E" stroke-width="4" />
+          <polygon points="112,62 152,175 124,182" fill="#7DD3FC" />
+          <polygon points="140,185 186,95 218,185" fill="#0EA5E9" stroke="#0C4A6E" stroke-width="4" />
+          <polygon points="28,186 58,118 92,184" fill="#0284C7" stroke="#0C4A6E" stroke-width="4" />
+          <polygon points="205,182 246,125 270,186" fill="#7DD3FC" stroke="#0C4A6E" stroke-width="4" />
+        </g>
+
+        <!-- Silhouette foreuse + câble en arrière-plan -->
+        <g opacity="0.85" transform="translate(1320, 290) scale(0.55)">
+          <rect x="46" y="74" width="206" height="152" rx="18" fill="#D1D5DB" stroke="#1F2937" stroke-width="6" />
+          <rect x="46" y="156" width="206" height="44" fill="#F58220" />
+          <rect x="28" y="218" width="238" height="58" rx="26" fill="#1F242B" />
+        </g>
+        <path d="M410 350 C700 445, 1080 450, 1348 392" fill="none" stroke="#181B20" stroke-width="6" />
+
+        <!-- Vignettage cinématique léger pour faire ressortir le HUD fondu -->
+        <rect x="0" y="0" width="1920" height="200" fill="url(#hudTopVignette)" />
+      </svg>
+
+      <!-- Réticule central minimaliste -->
+      <div class="hud-crosshair">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="10" stroke="#FFFFFF" stroke-width="1.8" stroke-opacity="0.7" />
+          <circle cx="16" cy="16" r="2.5" fill="#FBBF24" />
+        </svg>
+      </div>
+
+      <!-- COUCHE HUD FLOTTANTE -->
+      <div class="hud-layer">
+        <!-- LIGNE HAUTE -->
+        <div class="hud-top-row">
+          <!-- HAUT-GAUCHE : Objectif Liberté + 2 Pastilles de Timers -->
+          <div class="hud-top-left">
+            <div class="hud-objective-pill">
+              <div class="hud-obj-circle">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2L15 8.5L22 9.3L17 14L18.3 21L12 17.6L5.7 21L7 14L2 9.3L9 8.5L12 2Z" fill="#FBBF24" />
+                </svg>
+              </div>
+              <div class="hud-obj-body">
+                <div class="hud-obj-text">Objectif Liberté : <span>14 250 €</span> / 1 000 000 €</div>
+                <div class="hud-thin-bar">
+                  <div class="hud-thin-bar-fill" style="width: 14%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-timers-stack">
+              <div class="hud-timer-pill is-tax">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 3L22 20H2L12 3Z" fill="#F58220" />
+                  <rect x="11" y="9" width="2" height="6" fill="#181A1F" />
+                  <rect x="11" y="16.5" width="2" height="2" fill="#181A1F" />
+                </svg>
+                <span>TAXE GEÔLIERS : 450 €</span>
+                <span class="timer-time">(01:45)</span>
+              </div>
+
+              <div class="hud-timer-pill is-boost">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <polygon points="13,2 4,14 11,14 10,22 20,10 13,10" fill="#38BDF8" />
+                </svg>
+                <span>SURRÉGIME FOREUSES</span>
+                <span class="timer-time-cyan">(03:12)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- HAUT-CENTRE : Pilule + 185 € / sec -->
+          <div class="hud-top-center">
+            <div class="hud-income-pill">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M4 17L10 11L14 15L20 7" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M15 7H20V12" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>+ 185 € / sec</span>
+            </div>
+          </div>
+
+          <!-- HAUT-DROITE : Gros chiffres dorés + Pièce d'or + PALIER 2 + 60 FPS -->
+          <div class="hud-top-right">
+            <div class="hud-money-display">
+              <span class="hud-money-value">14 250 €</span>
+              <svg width="54" height="54" viewBox="0 0 54 54" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="27" cy="27" r="24" fill="#B45309" stroke="#1E2024" stroke-width="4" />
+                <circle cx="27" cy="27" r="19" fill="#FBBF24" />
+                <circle cx="27" cy="27" r="14" fill="none" stroke="#FEF08A" stroke-width="2" />
+                <text x="27" y="34" text-anchor="middle" fill="#78350F" font-family="Rubik, sans-serif" font-size="22" font-weight="900">€</text>
+              </svg>
+            </div>
+            <div class="hud-tier-row">
+              <span class="hud-tier-label">PALIER 2</span>
+              <div class="hud-tier-bar">
+                <div class="hud-tier-bar-fill"></div>
+              </div>
+              <span class="hud-fps-tag">60 FPS</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIGNE BASSE -->
+        <div class="hud-bottom-row">
+          <!-- BAS-GAUCHE : Jauge Sac + Barre Jetpack + Hotbar 5 cases -->
+          <div class="hud-bottom-left">
+            <div class="hud-gauges-group">
+              <!-- Sac de minerai -->
+              <div class="hud-bag-gauge">
+                <span class="hud-bag-tag">12 / 25 KG</span>
+                <div class="hud-vertical-track">
+                  <div class="hud-vertical-fill-amber"></div>
+                </div>
+                <span class="hud-bag-caption">SAC DE MINERAI</span>
+              </div>
+
+              <!-- Jetpack -->
+              <div class="hud-jetpack-gauge">
+                <div class="hud-jetpack-track">
+                  <div class="hud-jetpack-fill"></div>
+                </div>
+                <span class="hud-jetpack-caption">JETPACK 85 %</span>
+              </div>
+            </div>
+
+            <!-- Hotbar 1 à 5 -->
+            <div class="hud-hotbar-wrap">
+              <div class="hud-active-tool-label">MARTEAU-PIQUEUR • ALLIAGE TITANE (NIV. 2)</div>
+              <div class="hud-hotbar">
+                <!-- 1 : Pelle -->
+                <div class="hotbar-slot">
+                  <span class="hotbar-num">1</span>
+                  <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                    <line x1="12" y1="30" x2="27" y2="15" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round" />
+                    <path d="M24 10L33 19L29 24C26 26 22 25 20 22L18 17L24 10Z" fill="#94A3B8" stroke="#E2E8F0" stroke-width="2" />
+                    <rect x="8" y="28" width="8" height="4" rx="2" transform="rotate(-45 12 30)" fill="#F59E0B" />
+                  </svg>
+                  <div class="alloy-diamonds">
+                    <span class="alloy-diamond filled-iron"></span>
+                    <span class="alloy-diamond filled-amber"></span>
+                    <span class="alloy-diamond filled-cobalt"></span>
+                  </div>
+                </div>
+
+                <!-- 2 : Pioche -->
+                <div class="hotbar-slot">
+                  <span class="hotbar-num">2</span>
+                  <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                    <line x1="11" y1="31" x2="28" y2="14" stroke="#B47B48" stroke-width="4" stroke-linecap="round" />
+                    <path d="M15 9C23 9 30 14 33 25L28 24C26 17 21 14 14 14L15 9Z" fill="#CBD5E1" stroke="#F8FAFC" stroke-width="1.5" />
+                  </svg>
+                  <div class="alloy-diamonds">
+                    <span class="alloy-diamond filled-iron"></span>
+                    <span class="alloy-diamond filled-amber"></span>
+                    <span class="alloy-diamond"></span>
+                  </div>
+                </div>
+
+                <!-- 3 : Marteau-piqueur (ACTIF, bordure jaune) -->
+                <div class="hotbar-slot is-active">
+                  <span class="hotbar-num">3</span>
+                  <svg width="46" height="46" viewBox="0 0 46 46" fill="none">
+                    <rect x="13" y="8" width="20" height="5" rx="2.5" fill="#FBBF24" />
+                    <rect x="17" y="13" width="12" height="16" rx="3" fill="#F58220" stroke="#FEF08A" stroke-width="1.8" />
+                    <rect x="20" y="29" width="6" height="6" fill="#94A3B8" />
+                    <polygon points="21,35 25,35 23,42" fill="#38BDF8" />
+                  </svg>
+                  <div class="alloy-diamonds">
+                    <span class="alloy-diamond filled-iron"></span>
+                    <span class="alloy-diamond filled-amber"></span>
+                    <span class="alloy-diamond"></span>
+                  </div>
+                </div>
+
+                <!-- 4 : Bras foreuse -->
+                <div class="hotbar-slot">
+                  <span class="hotbar-num">4</span>
+                  <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                    <rect x="7" y="15" width="14" height="12" rx="3" fill="#64748B" />
+                    <polygon points="21,14 37,21 21,28" fill="#CBD5E1" />
+                    <line x1="25" y1="16" x2="25" y2="26" stroke="#334155" stroke-width="2" />
+                    <line x1="30" y1="18" x2="30" y2="24" stroke="#334155" stroke-width="2" />
+                  </svg>
+                  <div class="alloy-diamonds">
+                    <span class="alloy-diamond filled-iron"></span>
+                    <span class="alloy-diamond"></span>
+                    <span class="alloy-diamond"></span>
+                  </div>
+                </div>
+
+                <!-- 5 : Gant de Thanos -->
+                <div class="hotbar-slot">
+                  <span class="hotbar-num">5</span>
+                  <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                    <rect x="13" y="16" width="16" height="17" rx="5" fill="#D97706" stroke="#FDE047" stroke-width="1.5" />
+                    <rect x="13" y="10" width="3.5" height="8" rx="1.5" fill="#F59E0B" />
+                    <rect x="17.5" y="8" width="3.5" height="10" rx="1.5" fill="#F59E0B" />
+                    <rect x="22" y="9" width="3.5" height="9" rx="1.5" fill="#F59E0B" />
+                    <rect x="26.5" y="11" width="3.5" height="8" rx="1.5" fill="#F59E0B" />
+                    <circle cx="21" cy="24" r="3.2" fill="#38BDF8" />
+                    <circle cx="16.5" cy="19.5" r="1.8" fill="#A855F7" />
+                    <circle cx="25.5" cy="19.5" r="1.8" fill="#EF4444" />
+                  </svg>
+                  <div class="alloy-diamonds">
+                    <span class="alloy-diamond"></span>
+                    <span class="alloy-diamond"></span>
+                    <span class="alloy-diamond"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BAS-CENTRE : Badges de touches -->
+          <div class="hud-bottom-center">
+            <div class="hud-key-pill">
+              <span class="keycap-dark">Clic G</span>
+              <span>Miner</span>
+            </div>
+            <div class="hud-key-pill">
+              <span class="keycap-dark">F</span>
+              <span>Torche</span>
+            </div>
+            <div class="hud-key-pill">
+              <span class="keycap-dark">G</span>
+              <span>Dynamite</span>
+            </div>
+            <div class="hud-key-pill">
+              <span class="keycap-dark">R</span>
+              <span>Rappel</span>
+            </div>
+          </div>
+
+          <!-- BAS-DROITE : Boutons pilules + pastille bleue 3 -->
+          <div class="hud-bottom-right">
+            <div class="hud-action-pill">
+              <span class="keycap-dark">TAB</span>
+              <span>ÉTABLI &amp; MACHINES</span>
+            </div>
+            <div class="hud-action-pill is-accent">
+              <span class="keycap-dark">C</span>
+              <span>RÉSEAU &amp; RAFFINAGE</span>
+              <span class="notif-badge">3</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       ÉCRAN 3 — ÉTABLI & GESTION (OUTILS, MACHINES & TRÉMIE)
+       ======================================================================== -->
+  <div class="frame-wrapper">
+    <div class="frame-label">
+      <div class="frame-label-tag">
+        <span class="frame-label-dot"></span>
+        <span>03 / Établi &amp; Gestion — Outils, Machines &amp; Trémie</span>
+      </div>
+      <span class="frame-label-dim">1920 × 1080 px</span>
+    </div>
+
+    <section class="figma-frame" id="screen-3-workbench">
+      <div class="modal-backdrop"></div>
+
+      <div class="modal-shell">
+        <div class="modal-top-stripe"></div>
+
+        <!-- En-tête Modale -->
+        <header class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M14.7 6.3a4 4 0 0 0 5 5l-9.2 9.2a2.1 2.1 0 0 1-3-3l9.2-9.2z" stroke="#F59E0B" stroke-width="2.2" />
+                <path d="M4 20l4-4" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="modal-title">ÉTABLI &amp; GESTION DE L'ENCLOS</h2>
+              <div class="modal-subtitle">Amélioration des outils d'excavation, déploiement logistique et choix de raffinage</div>
+            </div>
+          </div>
+
+          <div class="modal-header-right">
+            <div class="header-cobalt-pill">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <polygon points="12,2 21,9 17,21 7,21 3,9" fill="#38BDF8" />
+              </svg>
+              <span>Stock Cobalt : 124 u</span>
+            </div>
+            <div class="header-wallet-pill">
+              <span>14 250 €</span>
+            </div>
+            <div class="modal-close-pill">
+              <span class="keycap-dark">ESC</span>
+              <span>Fermer</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- Barre des 3 Onglets -->
+        <div class="workbench-tabs">
+          <div class="wb-tab is-active">
+            <span>Outils &amp; Alliages</span>
+            <span class="wb-tab-badge">5 × 3 NIV</span>
+          </div>
+          <div class="wb-tab">
+            <span>Machines &amp; Câbles</span>
+            <span class="wb-tab-badge">5 UNITÉS</span>
+          </div>
+          <div class="wb-tab">
+            <span>Trémie &amp; Raffinage</span>
+            <span class="wb-tab-badge">BRUT / PURIFIÉ</span>
+          </div>
+        </div>
+
+        <!-- Contenu principal : 3 panneaux structurés (tous visibles & éditables dans Figma) -->
+        <div class="workbench-grid">
+          <!-- COLONNE GAUCHE : OUTILS & ALLIAGES (5 OUTILS × 3 NIVEAUX) -->
+          <div class="wb-section-card">
+            <div class="wb-section-head">
+              <div class="wb-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M14 4L20 10L9 21H3V15L14 4Z" stroke="#F59E0B" stroke-width="2.2" />
+                </svg>
+                <span>Onglet 1 — Outils &amp; Alliages (5 outils × 3 niveaux)</span>
+              </div>
+              <span class="wb-section-pill">ACTIF : MARTEAU-PIQUEUR NIV. 2</span>
+            </div>
+
+            <div class="tools-list">
+              <!-- Outil 1 : Pelle -->
+              <div class="tool-row">
+                <div class="tool-info">
+                  <div class="tool-icon-tile">
+                    <svg width="28" height="28" viewBox="0 0 42 42" fill="none">
+                      <line x1="12" y1="30" x2="27" y2="15" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round" />
+                      <path d="M24 10L33 19L29 24C26 26 22 25 20 22L18 17L24 10Z" fill="#94A3B8" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="tool-name">1. Pelle d'Excavation</div>
+                    <div class="tool-meta">Terre &amp; gravier • Rayon 1.6 m</div>
+                  </div>
+                </div>
+                <div class="tool-tiers">
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 1</span><span>Fer</span></div>
+                    <div class="tier-chip-sub">Acquis</div>
+                  </div>
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 2</span><span>Titane</span></div>
+                    <div class="tier-chip-sub">Acquis</div>
+                  </div>
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 3</span><span>Cobalt</span></div>
+                    <div class="tier-chip-sub">Acquis</div>
+                  </div>
+                </div>
+                <div class="btn-upgrade is-max">MAX<span>Niveau 3/3</span></div>
+              </div>
+
+              <!-- Outil 2 : Pioche -->
+              <div class="tool-row">
+                <div class="tool-info">
+                  <div class="tool-icon-tile">
+                    <svg width="28" height="28" viewBox="0 0 42 42" fill="none">
+                      <line x1="11" y1="31" x2="28" y2="14" stroke="#B47B48" stroke-width="4" stroke-linecap="round" />
+                      <path d="M15 9C23 9 30 14 33 25L28 24C26 17 21 14 14 14L15 9Z" fill="#CBD5E1" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="tool-name">2. Pioche de Mineur</div>
+                    <div class="tool-meta">Roche calcaire • Dureté 2</div>
+                  </div>
+                </div>
+                <div class="tool-tiers">
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 1</span><span>Fer</span></div>
+                    <div class="tier-chip-sub">Acquis</div>
+                  </div>
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 2</span><span>Titane</span></div>
+                    <div class="tier-chip-sub">Acquis</div>
+                  </div>
+                  <div class="tier-chip is-next">
+                    <div class="tier-chip-top"><span>Niv. 3</span><span>Cobalt</span></div>
+                    <div class="tier-chip-sub">1 800 €</div>
+                  </div>
+                </div>
+                <div class="btn-upgrade">FORGER<span>1 800 €</span></div>
+              </div>
+
+              <!-- Outil 3 : Marteau-piqueur -->
+              <div class="tool-row is-featured">
+                <div class="tool-info">
+                  <div class="tool-icon-tile" style="border-color: #F59E0B;">
+                    <svg width="30" height="30" viewBox="0 0 46 46" fill="none">
+                      <rect x="13" y="8" width="20" height="5" rx="2.5" fill="#FBBF24" />
+                      <rect x="17" y="13" width="12" height="16" rx="3" fill="#F58220" />
+                      <polygon points="21,35 25,35 23,42" fill="#38BDF8" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="tool-name">3. Marteau-Piqueur</div>
+                    <div class="tool-meta">Schiste dense • Cadence +65 %</div>
+                  </div>
+                </div>
+                <div class="tool-tiers">
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 1</span><span>Fer</span></div>
+                    <div class="tier-chip-sub">Acquis</div>
+                  </div>
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 2</span><span>Titane</span></div>
+                    <div class="tier-chip-sub">Équipé</div>
+                  </div>
+                  <div class="tier-chip is-next">
+                    <div class="tier-chip-top"><span>Niv. 3</span><span>Cobalt</span></div>
+                    <div class="tier-chip-sub">4 500 €</div>
+                  </div>
+                </div>
+                <div class="btn-upgrade">AMÉLIORER<span>4 500 €</span></div>
+              </div>
+
+              <!-- Outil 4 : Bras foreuse -->
+              <div class="tool-row">
+                <div class="tool-info">
+                  <div class="tool-icon-tile">
+                    <svg width="28" height="28" viewBox="0 0 42 42" fill="none">
+                      <rect x="7" y="15" width="14" height="12" rx="3" fill="#64748B" />
+                      <polygon points="21,14 37,21 21,28" fill="#CBD5E1" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="tool-name">4. Bras Foreuse</div>
+                    <div class="tool-meta">Basalte profond • Forage continu</div>
+                  </div>
+                </div>
+                <div class="tool-tiers">
+                  <div class="tier-chip is-owned">
+                    <div class="tier-chip-top"><span>Niv. 1</span><span>Fer</span></div>
+                    <div class="tier-chip-sub">Acquis</div>
+                  </div>
+                  <div class="tier-chip is-next">
+                    <div class="tier-chip-top"><span>Niv. 2</span><span>Titane</span></div>
+                    <div class="tier-chip-sub">9 200 €</div>
+                  </div>
+                  <div class="tier-chip is-locked">
+                    <div class="tier-chip-top"><span>Niv. 3</span><span>Cobalt</span></div>
+                    <div class="tier-chip-sub">22 000 €</div>
+                  </div>
+                </div>
+                <div class="btn-upgrade">AMÉLIORER<span>9 200 €</span></div>
+              </div>
+
+              <!-- Outil 5 : Gant de Thanos -->
+              <div class="tool-row">
+                <div class="tool-info">
+                  <div class="tool-icon-tile">
+                    <svg width="28" height="28" viewBox="0 0 42 42" fill="none">
+                      <rect x="13" y="16" width="16" height="17" rx="5" fill="#D97706" />
+                      <circle cx="21" cy="24" r="3.2" fill="#38BDF8" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="tool-name">5. Gant de Thanos</div>
+                    <div class="tool-meta">Désintégration massive • Rayon 4.5 m</div>
+                  </div>
+                </div>
+                <div class="tool-tiers">
+                  <div class="tier-chip is-locked">
+                    <div class="tier-chip-top"><span>Niv. 1</span><span>Proto</span></div>
+                    <div class="tier-chip-sub">45 000 €</div>
+                  </div>
+                  <div class="tier-chip is-locked">
+                    <div class="tier-chip-top"><span>Niv. 2</span><span>Surch.</span></div>
+                    <div class="tier-chip-sub">120 000 €</div>
+                  </div>
+                  <div class="tier-chip is-locked">
+                    <div class="tier-chip-top"><span>Niv. 3</span><span>Infini</span></div>
+                    <div class="tier-chip-sub">280 000 €</div>
+                  </div>
+                </div>
+                <div class="btn-upgrade is-locked">VERROUILLÉ<span>45 000 €</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLONNE DROITE : MACHINES & CÂBLES + TRÉMIE & RAFFINAGE -->
+          <div class="wb-right-col">
+            <!-- Onglet 2 : Machines & Câbles -->
+            <div class="wb-section-card">
+              <div class="wb-section-head">
+                <div class="wb-section-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="4" stroke="#38BDF8" stroke-width="2.2" />
+                    <path d="M12 2V5M12 19V22M2 12H5M19 12H22" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" />
+                  </svg>
+                  <span>Onglet 2 — Machines &amp; Câbles (Path3D)</span>
+                </div>
+                <span class="wb-section-pill">8 ACTIVES</span>
+              </div>
+
+              <div class="machines-grid">
+                <div class="machine-card">
+                  <div class="machine-left">
+                    <div class="machine-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <rect x="6" y="4" width="12" height="10" rx="3" stroke="#F3F4F6" stroke-width="2" />
+                        <circle cx="10" cy="9" r="1.5" fill="#38BDF8" />
+                        <circle cx="14" cy="9" r="1.5" fill="#38BDF8" />
+                        <path d="M8 14V20M16 14V20" stroke="#F59E0B" stroke-width="2" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div class="machine-title">Robot Humanoïde</div>
+                      <div class="machine-stats">Collecte &amp; transport auto</div>
+                    </div>
+                  </div>
+                  <div class="machine-right">
+                    <span class="machine-price">2 400 €</span>
+                    <span class="machine-qty">× 3 actifs</span>
+                  </div>
+                </div>
+
+                <div class="machine-card">
+                  <div class="machine-left">
+                    <div class="machine-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <rect x="5" y="4" width="14" height="9" rx="2" fill="#F58220" />
+                        <polygon points="8,13 16,13 12,22" fill="#CBD5E1" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div class="machine-title">Foreuse Auto</div>
+                      <div class="machine-stats">+4.5 u/s • Reliée par câble</div>
+                    </div>
+                  </div>
+                  <div class="machine-right">
+                    <span class="machine-price">3 800 €</span>
+                    <span class="machine-qty">× 2 actives</span>
+                  </div>
+                </div>
+
+                <div class="machine-card">
+                  <div class="machine-left">
+                    <div class="machine-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <circle cx="16" cy="11" r="5" stroke="#FBBF24" stroke-width="2.2" />
+                        <path d="M3 18H19L15 13H6L3 18Z" fill="#94A3B8" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div class="machine-title">Bagger Industriel</div>
+                      <div class="machine-stats">Excavation large • +18 u/s</div>
+                    </div>
+                  </div>
+                  <div class="machine-right">
+                    <span class="machine-price">16 500 €</span>
+                    <span class="machine-qty">× 0 actif</span>
+                  </div>
+                </div>
+
+                <div class="machine-card">
+                  <div class="machine-left">
+                    <div class="machine-icon">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <path d="M4 12H12M12 12L19 6M12 12L19 18" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" />
+                        <circle cx="12" cy="12" r="3" fill="#F59E0B" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div class="machine-title">Répartiteur</div>
+                      <div class="machine-stats">Tri flux Trémie / Raffinerie</div>
+                    </div>
+                  </div>
+                  <div class="machine-right">
+                    <span class="machine-price">1 200 €</span>
+                    <span class="machine-qty">× 2 actifs</span>
+                  </div>
+                </div>
+
+                <div class="machine-card is-wide">
+                  <div class="machine-left">
+                    <div class="machine-icon" style="border-color: #38BDF8;">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <rect x="4" y="10" width="16" height="10" rx="2" fill="#334155" stroke="#38BDF8" stroke-width="1.8" />
+                        <rect x="7" y="4" width="3" height="6" fill="#94A3B8" />
+                        <rect x="14" y="5" width="3" height="5" fill="#F58220" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div class="machine-title">Raffinerie de Cobalt (Retrait Gangue)</div>
+                      <div class="machine-stats">Transforme Brut → Purifié (×3.5 valeur) • +4 % pollution / cycle</div>
+                    </div>
+                  </div>
+                  <div class="machine-right">
+                    <span class="machine-price">7 500 €</span>
+                    <span class="machine-qty">× 1 active</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Onglet 3 : Trémie & Raffinage -->
+            <div class="wb-section-card" style="flex: 1;">
+              <div class="wb-section-head">
+                <div class="wb-section-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <polygon points="3,5 21,5 15,14 15,20 9,20 9,14" stroke="#F58220" stroke-width="2.2" />
+                  </svg>
+                  <span>Onglet 3 — Trémie &amp; Raffinage</span>
+                </div>
+                <span class="wb-section-pill">POLLUTION : 12 %</span>
+              </div>
+
+              <div class="refining-compare">
+                <!-- Option Brut -->
+                <div class="ore-option-card">
+                  <div class="ore-option-header">
+                    <span class="ore-badge-raw">Vente Directe</span>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                      <polygon points="12,3 20,10 17,20 7,20 4,10" fill="#64748B" stroke="#94A3B8" stroke-width="1.8" />
+                    </svg>
+                  </div>
+                  <div class="tool-name">Cobalt Brut</div>
+                  <div class="ore-price-big">10 € <small>/ unité</small></div>
+                  <div class="ore-bullets">
+                    <div class="ore-bullet-ok">• Envoi immédiat vers la trémie</div>
+                    <div class="ore-bullet-ok">• +0 % Pollution de la plaine</div>
+                    <div>• Contient gangue &amp; impuretés</div>
+                  </div>
+                  <div class="ore-cta ore-cta-raw">VENDRE BRUT (1 240 €)</div>
+                </div>
+
+                <!-- Option Purifié -->
+                <div class="ore-option-card is-refined">
+                  <div class="ore-option-header">
+                    <span class="ore-badge-pure">Raffinerie Active</span>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                      <polygon points="12,2 21,9 17,21 7,21 3,9" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.6" />
+                    </svg>
+                  </div>
+                  <div class="tool-name">Cobalt Purifié</div>
+                  <div class="ore-price-big" style="color: #38BDF8;">35 € <small>/ unité</small></div>
+                  <div class="ore-bullets">
+                    <div class="ore-bullet-ok">• +250 % de valeur marchande</div>
+                    <div class="ore-bullet-warn">• + Pollution &amp; dégradation sol</div>
+                    <div>• Cycle raffinerie : 4.0 sec / lot</div>
+                  </div>
+                  <div class="ore-cta ore-cta-pure">RAFFINER &amp; VENDRE (4 340 €)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       ÉCRAN 4 — PARAMÈTRES & STATISTIQUES DE L'ENCLOS
+       ======================================================================== -->
+  <div class="frame-wrapper">
+    <div class="frame-label">
+      <div class="frame-label-tag">
+        <span class="frame-label-dot"></span>
+        <span>04 / Paramètres &amp; Statistiques de l'Enclos</span>
+      </div>
+      <span class="frame-label-dim">1920 × 1080 px</span>
+    </div>
+
+    <section class="figma-frame" id="screen-4-settings-stats">
+      <div class="modal-backdrop"></div>
+
+      <div class="modal-shell">
+        <div class="modal-top-stripe"></div>
+
+        <!-- En-tête Modale -->
+        <header class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box" style="border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.14);">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="3.5" stroke="#38BDF8" stroke-width="2.2" />
+                <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="modal-title">PARAMÈTRES &amp; STATISTIQUES DE L'ENCLOS</h2>
+              <div class="modal-subtitle">Configuration matérielle (Cible 60 FPS), audio, contrôles et suivi de votre détention</div>
+            </div>
+          </div>
+
+          <div class="modal-header-right">
+            <div class="header-cobalt-pill">
+              <span>Emplacement 1 • Jour 7</span>
+            </div>
+            <div class="modal-close-pill">
+              <span class="keycap-dark">ESC</span>
+              <span>Retour</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- Grille deux colonnes équilibrées -->
+        <div class="settings-stats-grid">
+          <!-- COLONNE GAUCHE : RÉGLAGES -->
+          <div class="column-panel">
+            <div class="wb-section-head">
+              <div class="wb-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <line x1="4" y1="7" x2="20" y2="7" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" />
+                  <circle cx="14" cy="7" r="2.5" fill="#F59E0B" />
+                  <line x1="4" y1="17" x2="20" y2="17" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" />
+                  <circle cx="9" cy="17" r="2.5" fill="#F59E0B" />
+                </svg>
+                <span>Paramètres du Jeu</span>
+              </div>
+              <span class="wb-section-pill">PROFIL : INTEL UHD / 60 FPS</span>
+            </div>
+
+            <!-- Graphismes -->
+            <div class="setting-group">
+              <div class="setting-group-label">Graphismes &amp; Rendu</div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Préréglage graphique</div>
+                  <div class="setting-desc">Ajuste ombres, distance des chunks et particules</div>
+                </div>
+                <div class="segmented-control">
+                  <span class="seg-btn">Faible</span>
+                  <span class="seg-btn is-active">Moyen</span>
+                  <span class="seg-btn">Élevé</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Synchronisation &amp; Compteur FPS</div>
+                  <div class="setting-desc">Afficher les FPS dans le coin supérieur droit</div>
+                </div>
+                <div class="toggle-pill">
+                  <div class="toggle-knob"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Audio -->
+            <div class="setting-group">
+              <div class="setting-group-label">Audio</div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Volume Général</div>
+                  <div class="setting-desc">Niveau principal de toutes les pistes</div>
+                </div>
+                <div class="slider-wrap">
+                  <div class="slider-track">
+                    <div class="slider-fill" style="width: 82%;"></div>
+                    <div class="slider-thumb" style="left: 82%;"></div>
+                  </div>
+                  <span class="slider-val">82 %</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Effets &amp; Machines</div>
+                  <div class="setting-desc">Minage, foreuses, marteau-piqueur, explosions</div>
+                </div>
+                <div class="slider-wrap">
+                  <div class="slider-track">
+                    <div class="slider-fill" style="width: 75%;"></div>
+                    <div class="slider-thumb" style="left: 75%;"></div>
+                  </div>
+                  <span class="slider-val">75 %</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Musique &amp; Ambiance</div>
+                  <div class="setting-desc">Vent de la plaine et thème industriel</div>
+                </div>
+                <div class="slider-wrap">
+                  <div class="slider-track">
+                    <div class="slider-fill" style="width: 55%;"></div>
+                    <div class="slider-thumb" style="left: 55%;"></div>
+                  </div>
+                  <span class="slider-val">55 %</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Contrôles / Sensibilité -->
+            <div class="setting-group">
+              <div class="setting-group-label">Contrôles &amp; Caméra</div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Sensibilité de la souris</div>
+                  <div class="setting-desc">Vitesse de rotation de la vue en jeu</div>
+                </div>
+                <div class="slider-wrap">
+                  <div class="slider-track">
+                    <div class="slider-fill-cyan" style="width: 62%;"></div>
+                    <div class="slider-thumb slider-thumb-cyan" style="left: 62%;"></div>
+                  </div>
+                  <span class="slider-val">1.40</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Champ de vision (FOV)</div>
+                  <div class="setting-desc">Angle d'ouverture caméra première personne</div>
+                </div>
+                <div class="slider-wrap">
+                  <div class="slider-track">
+                    <div class="slider-fill-cyan" style="width: 70%;"></div>
+                    <div class="slider-thumb slider-thumb-cyan" style="left: 70%;"></div>
+                  </div>
+                  <span class="slider-val">85°</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLONNE DROITE : STATISTIQUES DE L'ENCLOS -->
+          <div class="column-panel">
+            <div class="wb-section-head">
+              <div class="wb-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="12" width="4" height="8" rx="1" fill="#38BDF8" />
+                  <rect x="10" y="8" width="4" height="12" rx="1" fill="#F59E0B" />
+                  <rect x="16" y="4" width="4" height="16" rx="1" fill="#22C55E" />
+                </svg>
+                <span>Statistiques de l'Enclos</span>
+              </div>
+              <span class="wb-section-pill">TEMPS : 02 H 18 MIN</span>
+            </div>
+
+            <!-- Progression vers le million -->
+            <div class="freedom-card">
+              <div class="freedom-top">
+                <span class="freedom-title">Progression vers la Liberté</span>
+                <span class="freedom-pct">1.43 %</span>
+              </div>
+              <div class="freedom-amount">14 250 € <span>/ 1 000 000 €</span></div>
+              <div class="freedom-bar-track">
+                <div class="freedom-bar-fill"></div>
+              </div>
+              <div class="freedom-milestones">
+                <span>0 € (Début)</span>
+                <span>250 k€ (Palier 3)</span>
+                <span>500 k€ (Palier 4)</span>
+                <span>1 M€ (Liberté)</span>
+              </div>
+            </div>
+
+            <!-- Grille de 4 KPI -->
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <span class="kpi-label">Total Extrait</span>
+                <span class="kpi-value cobalt">4 820 kg</span>
+                <span class="kpi-sub">1 410 u Cobalt • 3 410 kg Gangue</span>
+              </div>
+
+              <div class="kpi-card">
+                <span class="kpi-label">Taxes Payées</span>
+                <span class="kpi-value amber">3 150 €</span>
+                <span class="kpi-sub">7 échéances réglées • 0 saisie</span>
+              </div>
+
+              <div class="kpi-card">
+                <span class="kpi-label">Revenu Automatisé</span>
+                <span class="kpi-value emerald">+ 185 € / s</span>
+                <span class="kpi-sub">8 machines reliées par câbles</span>
+              </div>
+
+              <div class="kpi-card">
+                <span class="kpi-label">Profondeur Maximale</span>
+                <span class="kpi-value">12.5 m</span>
+                <span class="kpi-sub">Strate : Schiste Cobaltifère</span>
+              </div>
+            </div>
+
+            <!-- Taux de destruction de la plaine -->
+            <div class="destruction-card">
+              <div class="destruction-head">
+                <span class="destruction-title">Taux de Destruction de la Plaine</span>
+                <span class="destruction-rate">34 % Dégradée</span>
+              </div>
+              <div class="stacked-bar">
+                <div class="bar-seg-grass"></div>
+                <div class="bar-seg-quarry"></div>
+                <div class="bar-seg-polluted"></div>
+              </div>
+              <div class="destruction-legend">
+                <span><i class="legend-dot" style="background: #4ADE80;"></i>Plaine intacte : 66 %</span>
+                <span><i class="legend-dot" style="background: #F59E0B;"></i>Carrière creusée : 22 %</span>
+                <span><i class="legend-dot" style="background: #EF4444;"></i>Sol pollué : 12 %</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barre inférieure d'action -->
+        <footer class="modal-footer-bar">
+          <div class="menu-footer-hints">
+            <span class="menu-hint-group">
+              <span class="keycap-dark">ESC</span>
+              <span>Annuler</span>
+            </span>
+            <span class="menu-hint-group">
+              <span class="keycap-dark">Entrée</span>
+              <span>Appliquer les réglages</span>
+            </span>
+          </div>
+          <div style="display: flex; gap: 12px;">
+            <span class="btn-secondary">Réinitialiser par défaut</span>
+            <span class="btn-primary">Enregistrer &amp; Reprendre</span>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       ÉCRAN 5 — MENU PAUSE DU JEU (STYLE MOON SWEEPERS)
+       ======================================================================== -->
+  <div class="frame-wrapper">
+    <div class="frame-label">
+      <div class="frame-label-tag">
+        <span class="frame-label-dot"></span>
+        <span>05 / Menu Pause — Superposition en Jeu</span>
+      </div>
+      <span class="frame-label-dim">1920 × 1080 px</span>
+    </div>
+
+    <section class="figma-frame screen-pause" id="screen-5-pause">
+      <!-- Scène en jeu figée en arrière-plan -->
+      <svg class="hud-world-bg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="pauseSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2D465E" />
+            <stop offset="55%" stop-color="#6A8396" />
+            <stop offset="100%" stop-color="#BA9A75" />
+          </linearGradient>
+          <pattern id="pauseWallHazard" width="32" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="16" height="24" fill="#181A1E" />
+            <rect x="16" width="16" height="24" fill="#F58220" />
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="1920" height="400" fill="url(#pauseSky)" />
+        <rect x="0" y="235" width="1920" height="120" fill="#4D545E" />
+        <rect x="0" y="335" width="1920" height="18" fill="url(#pauseWallHazard)" />
+        <path d="M0 340 Q420 300 840 355 Q1340 410 1920 320 L1920 1080 L0 1080 Z" fill="#4A453F" />
+        <path d="M0 540 Q460 630 960 570 Q1460 520 1920 620 L1920 1080 L0 1080 Z" fill="#2E2E33" />
+        <g transform="translate(860, 480)">
+          <polygon points="60,180 98,66 136,175" fill="#38BDF8" opacity="0.7" />
+          <polygon points="124,185 168,98 202,185" fill="#0284C7" opacity="0.7" />
+        </g>
+      </svg>
+
+      <!-- Voile d'assombrissement -->
+      <div class="pause-dim-overlay"></div>
+
+      <!-- PANNEAU GAUCHE INCLINÉ IDENTIQUE AU MENU D'ACCUEIL -->
+      <div class="menu-sidebar-layer">
+        <svg class="menu-sidebar-svg" viewBox="0 0 680 1080" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="pauseSlateGrain" width="64" height="64" patternUnits="userSpaceOnUse">
+              <rect width="64" height="64" fill="#202226" />
+              <circle cx="12" cy="14" r="3" fill="#191B1E" />
+              <circle cx="46" cy="10" r="2.2" fill="#191B1E" />
+              <circle cx="28" cy="36" r="4" fill="#191B1E" />
+              <circle cx="54" cy="48" r="2.6" fill="#191B1E" />
+            </pattern>
+          </defs>
+          <polygon points="634,0 676,0 604,1080 562,1080" fill="#000000" opacity="0.38" />
+          <polygon points="0,0 634,0 562,1080 0,1080" fill="url(#pauseSlateGrain)" />
+        </svg>
+
+        <div class="menu-sidebar-content">
+          <header class="pause-header-block">
+            <span class="pause-pill-tag">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <rect x="2" y="1.5" width="3" height="9" rx="1" fill="#FBBF24" />
+                <rect x="7" y="1.5" width="3" height="9" rx="1" fill="#FBBF24" />
+              </svg>
+              <span>PARTIE EN PAUSE</span>
+            </span>
+            <div class="pause-big-title">PAUSE</div>
+            <div class="pause-session-sub">Enclos #04 • Jour 7 • Profondeur 12.5 m</div>
+          </header>
+
+          <nav class="pause-nav" aria-label="Menu pause">
+            <div class="menu-nav-item is-selected">
+              <div class="menu-nav-title">REPRENDRE LA PARTIE</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">ÉTABLI &amp; MACHINES</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">STATISTIQUES</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">PARAMÈTRES</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">COMMENT JOUER</div>
+            </div>
+
+            <div class="menu-nav-item">
+              <div class="menu-nav-title">MENU PRINCIPAL</div>
+              <div class="menu-nav-sub">Sauvegarde automatique avant de quitter</div>
+            </div>
+
+            <div class="menu-nav-item pause-nav-danger">
+              <div class="menu-nav-title">QUITTER LE JEU</div>
+            </div>
+          </nav>
+
+          <footer class="menu-sidebar-footer">
+            <div class="menu-footer-hints">
+              <span class="menu-hint-group">
+                <span class="keycap">↑</span>
+                <span class="keycap">↓</span>
+                <span>Choisir</span>
+              </span>
+              <span class="menu-hint-group">
+                <span class="keycap">ESC</span>
+                <span>Reprendre</span>
+              </span>
+            </div>
+            <span class="menu-version">v0.1.0</span>
+          </footer>
+        </div>
+
+        <!-- Bande de chantier inclinée -->
+        <svg class="menu-hazard-overlay" viewBox="0 0 680 1080" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="pauseSidebarHazard" width="38" height="38" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
+              <rect width="19" height="38" fill="#141414" />
+              <rect x="19" width="19" height="38" fill="#F58220" />
+            </pattern>
+          </defs>
+          <polygon points="622,0 648,0 576,1080 550,1080" fill="url(#pauseSidebarHazard)" />
+        </svg>
+      </div>
+
+      <!-- CARTE RÉCAPITULATIVE FLOTTANTE À DROITE -->
+      <div class="pause-right-zone">
+        <div class="pause-status-card">
+          <div class="modal-top-stripe"></div>
+          <div class="pause-card-head">
+            <span class="pause-card-title">État de la Session — Emplacement 1</span>
+            <span class="pause-save-dot"><i></i>Auto-save OK</span>
+          </div>
+
+          <div class="pause-card-body">
+            <!-- Progression liberté -->
+            <div class="freedom-card" style="padding: 16px 18px; gap: 10px;">
+              <div class="freedom-top">
+                <span class="freedom-title">Objectif Liberté</span>
+                <span class="freedom-pct" style="font-size: 16px;">1.43 %</span>
+              </div>
+              <div class="freedom-amount" style="font-size: 32px;">14 250 € <span>/ 1 000 000 €</span></div>
+              <div class="freedom-bar-track" style="height: 10px;">
+                <div class="freedom-bar-fill"></div>
+              </div>
+            </div>
+
+            <!-- 4 indicateurs clés -->
+            <div class="pause-mini-grid">
+              <div class="pause-mini-box">
+                <span class="pause-mini-label">Prochaine Taxe</span>
+                <span class="pause-mini-val" style="color: #F59E0B;">450 €</span>
+                <span class="pause-mini-sub">Échéance dans 01:45</span>
+              </div>
+              <div class="pause-mini-box">
+                <span class="pause-mini-label">Revenu Passif</span>
+                <span class="pause-mini-val" style="color: #4ADE80;">+ 185 € / s</span>
+                <span class="pause-mini-sub">8 machines actives</span>
+              </div>
+              <div class="pause-mini-box">
+                <span class="pause-mini-label">Sac de Minerai</span>
+                <span class="pause-mini-val" style="color: #38BDF8;">12 / 25 kg</span>
+                <span class="pause-mini-sub">Cobalt brut &amp; purifié</span>
+              </div>
+              <div class="pause-mini-box">
+                <span class="pause-mini-label">État de la Plaine</span>
+                <span class="pause-mini-val" style="color: #F87171;">34 %</span>
+                <span class="pause-mini-sub">Pollution raffinerie : 12 %</span>
+              </div>
+            </div>
+
+            <!-- Action sauvegarde manuelle -->
+            <div class="pause-save-bar">
+              <div class="pause-save-info">Dernière sauvegarde : il y a <strong>42 s</strong></div>
+              <span class="pause-save-btn">Sauvegarder</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       ÉCRAN 6 — MENU « COMMENT JOUER » (MANUEL DU DÉTENU MINEUR)
+       ======================================================================== -->
+  <div class="frame-wrapper">
+    <div class="frame-label">
+      <div class="frame-label-tag">
+        <span class="frame-label-dot"></span>
+        <span>06 / Menu « Comment Jouer » — Guide &amp; Raccourcis</span>
+      </div>
+      <span class="frame-label-dim">1920 × 1080 px</span>
+    </div>
+
+    <section class="figma-frame" id="screen-6-how-to-play">
+      <div class="modal-backdrop"></div>
+
+      <div class="modal-shell">
+        <div class="modal-top-stripe"></div>
+
+        <header class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="#F59E0B" stroke-width="2.2" />
+                <path d="M9.5 9.2A2.6 2.6 0 0 1 14.5 10c0 1.6-2.5 2-2.5 3.6" stroke="#F3F4F6" stroke-width="2.2" stroke-linecap="round" />
+                <circle cx="12" cy="17.2" r="1.2" fill="#38BDF8" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="modal-title">COMMENT JOUER — MANUEL DE L'ENCLOS</h2>
+              <div class="modal-subtitle">Comprendre l'extraction Marching Cubes, le raffinage, l'automatisation et les taxes des geôliers</div>
+            </div>
+          </div>
+
+          <div class="modal-header-right">
+            <div class="header-cobalt-pill">
+              <span>Objectif Final : 1 000 000 €</span>
+            </div>
+            <div class="modal-close-pill">
+              <span class="keycap-dark">ESC</span>
+              <span>Fermer</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="htp-body">
+          <!-- 4 ÉTAPES DE LA BOUCLE DE JEU -->
+          <div class="htp-loop-row">
+            <div class="htp-step-card">
+              <div class="htp-step-top">
+                <span class="htp-step-num">ÉTAPE 01</span>
+                <div class="htp-step-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <line x1="5" y1="19" x2="16" y2="8" stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round" />
+                    <path d="M9 5C14 5 18 8 20 14L17 13.5C15.5 9.5 12.5 8 8.5 8L9 5Z" fill="#CBD5E1" />
+                  </svg>
+                </div>
+              </div>
+              <div class="htp-step-title">Creuser la Plaine</div>
+              <p class="htp-step-desc">Excave le terrain déformable en profondeur pour traverser les strates rocheuses et extraire le cobalt bleu électrique.</p>
+            </div>
+
+            <div class="htp-step-card">
+              <div class="htp-step-top">
+                <span class="htp-step-num">ÉTAPE 02</span>
+                <div class="htp-step-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <polygon points="12,2 21,9 17,21 7,21 3,9" fill="#38BDF8" />
+                  </svg>
+                </div>
+              </div>
+              <div class="htp-step-title">Vendre ou Raffiner</div>
+              <p class="htp-step-desc">Vends le Cobalt Brut directement à la trémie (<strong>10 €</strong>) ou retire la gangue en raffinerie (<strong>35 €</strong>, augmente la pollution).</p>
+            </div>
+
+            <div class="htp-step-card">
+              <div class="htp-step-top">
+                <span class="htp-step-num">ÉTAPE 03</span>
+                <div class="htp-step-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="5" width="16" height="8" rx="2" fill="#F58220" />
+                    <polygon points="8,13 16,13 12,22" fill="#CBD5E1" />
+                  </svg>
+                </div>
+              </div>
+              <div class="htp-step-title">Automatiser</div>
+              <p class="htp-step-desc">Déploie Robots, Foreuses, Baggers et Répartiteurs reliés par câbles pour produire un flux continu en <strong>€/sec</strong>.</p>
+            </div>
+
+            <div class="htp-step-card is-gold">
+              <div class="htp-step-top">
+                <span class="htp-step-num">ÉTAPE 04</span>
+                <div class="htp-step-icon" style="border-color: #FBBF24;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2L15 8.5L22 9.3L17 14L18.3 21L12 17.6L5.7 21L7 14L2 9.3L9 8.5L12 2Z" fill="#FBBF24" />
+                  </svg>
+                </div>
+              </div>
+              <div class="htp-step-title">Acheter ta Liberté</div>
+              <p class="htp-step-desc">Honore chaque échéance de taxe des geôliers sans saisie et accumule <strong>1 000 000 €</strong> pour ouvrir les grilles de l'enclos.</p>
+            </div>
+          </div>
+
+          <!-- BAS : COMMANDES À GAUCHE + RÈGLES & AVERTISSEMENTS À DROITE -->
+          <div class="htp-bottom-grid">
+            <div class="wb-section-card">
+              <div class="wb-section-head">
+                <div class="wb-section-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="2" y="6" width="20" height="12" rx="3" stroke="#38BDF8" stroke-width="2" />
+                    <rect x="6" y="10" width="3" height="2" fill="#F3F4F6" />
+                    <rect x="11" y="10" width="3" height="2" fill="#F3F4F6" />
+                    <rect x="16" y="10" width="2" height="2" fill="#F3F4F6" />
+                    <rect x="8" y="14" width="8" height="2" fill="#F59E0B" />
+                  </svg>
+                  <span>Commandes &amp; Raccourcis Clavier</span>
+                </div>
+                <span class="wb-section-pill">CLAVIER AZERTY / SOURIS</span>
+              </div>
+
+              <div class="controls-table">
+                <div class="control-item">
+                  <span class="control-action">Se déplacer</span>
+                  <span class="control-keys">
+                    <span class="keycap">Z</span><span class="keycap">Q</span><span class="keycap">S</span><span class="keycap">D</span>
+                  </span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Sauter / Jetpack</span>
+                  <span class="control-keys"><span class="keycap">Espace</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Miner / Creuser</span>
+                  <span class="control-keys"><span class="keycap">Clic G</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Sélectionner un outil</span>
+                  <span class="control-keys"><span class="keycap">1</span><span style="color:#6B7280;">à</span><span class="keycap">5</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Allumer la torche</span>
+                  <span class="control-keys"><span class="keycap">F</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Lancer une dynamite</span>
+                  <span class="control-keys"><span class="keycap">G</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Rappel vers l'avant-poste</span>
+                  <span class="control-keys"><span class="keycap">R</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Établi &amp; Machines</span>
+                  <span class="control-keys"><span class="keycap">TAB</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Réseau &amp; Raffinage</span>
+                  <span class="control-keys"><span class="keycap">C</span></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-action">Mettre en Pause</span>
+                  <span class="control-keys"><span class="keycap">ESC</span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="wb-section-card">
+              <div class="wb-section-head">
+                <div class="wb-section-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3L22 20H2L12 3Z" stroke="#F58220" stroke-width="2.2" />
+                    <line x1="12" y1="9" x2="12" y2="14" stroke="#F58220" stroke-width="2.2" />
+                    <circle cx="12" cy="17" r="1.2" fill="#F58220" />
+                  </svg>
+                  <span>Règles Vitales &amp; Conseils de Terrain</span>
+                </div>
+                <span class="wb-section-pill">SURVIE ÉCONOMIQUE</span>
+              </div>
+
+              <div class="tips-stack">
+                <div class="tip-card">
+                  <div class="tip-title">Dureté des Strates &amp; Alliages</div>
+                  <p class="tip-text">Plus tu descends, plus la roche durcit (Terre → Calcaire → Schiste → Basalte). Améliore tes 5 outils sur 3 niveaux (Fer, Titane, Cobalt) à l'Établi pour briser les couches profondes.</p>
+                </div>
+
+                <div class="tip-card is-warn">
+                  <div class="tip-title">Taxe Périodique des Geôliers</div>
+                  <p class="tip-text">Garde toujours une réserve pour payer le loyer, l'eau et les vivres à la fin du compte à rebours. En cas d'impayé, les geôliers saisissent une partie de ton stock ou infligent un malus de production.</p>
+                </div>
+
+                <div class="tip-card is-danger">
+                  <div class="tip-title">Pollution &amp; Dégradation de la Plaine</div>
+                  <p class="tip-text">Raffiner le cobalt multiplie tes gains par 3.5, mais dégrade progressivement la plaine herbeuse en carrière polluée. Équilibre ton rythme entre vente brute et raffinage intensif.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="modal-footer-bar">
+          <div class="menu-footer-hints">
+            <span class="menu-hint-group">
+              <span class="keycap-dark">ESC</span>
+              <span>Revenir au jeu</span>
+            </span>
+          </div>
+          <span class="btn-primary">J'ai compris — Retourner miner</span>
+        </footer>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       ÉCRAN 7 — MENU « PARAMÈTRES » DÉDIÉ & COMPLET
+       ======================================================================== -->
+  <div class="frame-wrapper">
+    <div class="frame-label">
+      <div class="frame-label-tag">
+        <span class="frame-label-dot"></span>
+        <span>07 / Menu « Paramètres » — Configuration Complète</span>
+      </div>
+      <span class="frame-label-dim">1920 × 1080 px</span>
+    </div>
+
+    <section class="figma-frame" id="screen-7-settings">
+      <div class="modal-backdrop"></div>
+
+      <div class="modal-shell">
+        <div class="modal-top-stripe"></div>
+
+        <header class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box" style="border-color: rgba(245, 130, 32, 0.55); background: rgba(245, 130, 32, 0.14);">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="3.5" stroke="#F58220" stroke-width="2.2" />
+                <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" stroke="#F58220" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="modal-title">PARAMÈTRES DU JEU</h2>
+              <div class="modal-subtitle">Affichage, performances Marching Cubes, mixage audio, contrôles et interface</div>
+            </div>
+          </div>
+
+          <div class="modal-header-right">
+            <div class="header-cobalt-pill">
+              <span>Rendu : Mobile / Cible 60 FPS</span>
+            </div>
+            <div class="modal-close-pill">
+              <span class="keycap-dark">ESC</span>
+              <span>Retour</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="settings-full-layout">
+          <!-- BARRE LATÉRALE DES CATÉGORIES -->
+          <aside class="settings-cat-sidebar">
+            <div class="settings-cat-item is-active">
+              <span>Graphismes</span>
+              <span class="settings-cat-meta">MOYEN</span>
+            </div>
+            <div class="settings-cat-item">
+              <span>Audio</span>
+              <span class="settings-cat-meta">82 %</span>
+            </div>
+            <div class="settings-cat-item">
+              <span>Contrôles</span>
+              <span class="settings-cat-meta">AZERTY</span>
+            </div>
+            <div class="settings-cat-item">
+              <span>Interface HUD</span>
+              <span class="settings-cat-meta">FONDU</span>
+            </div>
+            <div class="settings-cat-item">
+              <span>Accessibilité</span>
+              <span class="settings-cat-meta">STD</span>
+            </div>
+          </aside>
+
+          <!-- GRILLE 2 COLONNES DE RÉGLAGES DÉTAILLÉS -->
+          <div class="settings-detail-grid">
+            <!-- COLONNE 1 : AFFICHAGE & PERFORMANCE -->
+            <div class="column-panel" style="gap: 14px; padding: 20px 22px;">
+              <div class="wb-section-head">
+                <div class="wb-section-title">
+                  <span>Affichage &amp; Performances</span>
+                </div>
+                <span class="wb-section-pill">60 FPS STABLE</span>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Mode d'affichage</div>
+                  <div class="setting-desc">Fenêtre ou plein écran exclusif</div>
+                </div>
+                <div class="segmented-control">
+                  <span class="seg-btn is-active">Plein écran</span>
+                  <span class="seg-btn">Fenêtré</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Résolution</div>
+                  <div class="setting-desc">Format natif recommandé 16:9</div>
+                </div>
+                <span class="select-chip">
+                  <span>1920 × 1080</span>
+                  <span style="color: #F59E0B;">▾</span>
+                </span>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Préréglage graphique</div>
+                  <div class="setting-desc">Profil optimisé GPU intégré</div>
+                </div>
+                <div class="segmented-control">
+                  <span class="seg-btn">Faible</span>
+                  <span class="seg-btn is-active">Moyen</span>
+                  <span class="seg-btn">Élevé</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Distance des chunks terrain</div>
+                  <div class="setting-desc">Rayon de rendu Marching Cubes</div>
+                </div>
+                <div class="slider-wrap" style="width: 230px;">
+                  <div class="slider-track">
+                    <div class="slider-fill" style="width: 60%;"></div>
+                    <div class="slider-thumb" style="left: 60%;"></div>
+                  </div>
+                  <span class="slider-val">16 ch</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Ombres douces solaires</div>
+                  <div class="setting-desc">Qualité des ombres de la carrière</div>
+                </div>
+                <span class="select-chip">
+                  <span>Moyennes</span>
+                  <span style="color: #F59E0B;">▾</span>
+                </span>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Limite FPS &amp; V-Sync</div>
+                  <div class="setting-desc">Verrouillage fluide à 60 images/sec</div>
+                </div>
+                <div class="toggle-pill">
+                  <div class="toggle-knob"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- COLONNE 2 : AUDIO, CAMÉRA & HUD -->
+            <div class="column-panel" style="gap: 14px; padding: 20px 22px;">
+              <div class="wb-section-head">
+                <div class="wb-section-title">
+                  <span>Audio, Caméra &amp; HUD</span>
+                </div>
+                <span class="wb-section-pill">PROFIL PERSO</span>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Volume Général</div>
+                  <div class="setting-desc">Sortie audio principale</div>
+                </div>
+                <div class="slider-wrap" style="width: 230px;">
+                  <div class="slider-track">
+                    <div class="slider-fill" style="width: 82%;"></div>
+                    <div class="slider-thumb" style="left: 82%;"></div>
+                  </div>
+                  <span class="slider-val">82 %</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Effets, Minage &amp; Machines</div>
+                  <div class="setting-desc">Pioche, marteau-piqueur, foreuses</div>
+                </div>
+                <div class="slider-wrap" style="width: 230px;">
+                  <div class="slider-track">
+                    <div class="slider-fill" style="width: 75%;"></div>
+                    <div class="slider-thumb" style="left: 75%;"></div>
+                  </div>
+                  <span class="slider-val">75 %</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Musique &amp; Ambiance</div>
+                  <div class="setting-desc">Thème industriel et vent de la plaine</div>
+                </div>
+                <div class="slider-wrap" style="width: 230px;">
+                  <div class="slider-track">
+                    <div class="slider-fill" style="width: 55%;"></div>
+                    <div class="slider-thumb" style="left: 55%;"></div>
+                  </div>
+                  <span class="slider-val">55 %</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Sensibilité Souris</div>
+                  <div class="setting-desc">Réactivité caméra 1re personne</div>
+                </div>
+                <div class="slider-wrap" style="width: 230px;">
+                  <div class="slider-track">
+                    <div class="slider-fill-cyan" style="width: 62%;"></div>
+                    <div class="slider-thumb slider-thumb-cyan" style="left: 62%;"></div>
+                  </div>
+                  <span class="slider-val">1.40</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Champ de vision (FOV)</div>
+                  <div class="setting-desc">Ouverture visuelle dans la mine</div>
+                </div>
+                <div class="slider-wrap" style="width: 230px;">
+                  <div class="slider-track">
+                    <div class="slider-fill-cyan" style="width: 70%;"></div>
+                    <div class="slider-thumb slider-thumb-cyan" style="left: 70%;"></div>
+                  </div>
+                  <span class="slider-val">85°</span>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Inverser l'axe Y</div>
+                  <div class="setting-desc">Inversion verticale de la souris</div>
+                </div>
+                <div class="toggle-pill is-off">
+                  <div class="toggle-knob"></div>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Rappels de touches &amp; Compteur FPS</div>
+                  <div class="setting-desc">Afficher les pastilles [F], [G], [R] et FPS</div>
+                </div>
+                <div class="toggle-pill">
+                  <div class="toggle-knob"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="modal-footer-bar">
+          <div class="menu-footer-hints">
+            <span class="menu-hint-group">
+              <span class="keycap-dark">R</span>
+              <span>Réinitialiser</span>
+            </span>
+            <span class="menu-hint-group">
+              <span class="keycap-dark">ESC</span>
+              <span>Annuler</span>
+            </span>
+          </div>
+          <div style="display: flex; gap: 12px;">
+            <span class="btn-secondary">Valeurs par défaut</span>
+            <span class="btn-primary">Appliquer &amp; Sauvegarder</span>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </div>
+
+</body>
+</html>

@@ -350,7 +350,7 @@ func _try_dig() -> void:
 		dig_center,
 		GameState.get_dig_radius(),
 		GameState.get_dig_strength() * interval * 3.5,
-		GameState.tool_tier
+		GameState.equipped_tool_tier
 	)
 
 	_dig_cooldown = interval
@@ -442,11 +442,18 @@ func _try_toggle_headlamp() -> void:
 
 
 func _handle_build_slot_input(event: InputEvent) -> bool:
-	if build_controller == null or not is_instance_valid(build_controller):
+	# En mode Construction [B] : les touches 1..6 sélectionnent uniquement les pièces en stock
+	if _is_build_mode_active():
+		for slot_idx: int in range(6):
+			if event.is_action_pressed("build_slot_%d" % (slot_idx + 1)):
+				build_controller.call("select_piece", slot_idx)
+				return true
 		return false
-	for slot_idx: int in range(6):
+
+	# Hors mode Construction : les touches 1..5 sélectionnent uniquement les outils déjà débloqués
+	for slot_idx: int in range(5):
 		if event.is_action_pressed("build_slot_%d" % (slot_idx + 1)):
-			build_controller.call("select_piece", slot_idx)
+			GameState.select_equipped_tool(slot_idx + 1)
 			return true
 	return false
 
@@ -621,9 +628,9 @@ func _sync_player_gear_visuals() -> void:
 func _sync_third_person_tool() -> void:
 	if not is_instance_valid(_right_hand_socket):
 		return
-	if _tp_tool_tier == GameState.tool_tier:
+	if _tp_tool_tier == GameState.equipped_tool_tier:
 		return
-	_tp_tool_tier = GameState.tool_tier
+	_tp_tool_tier = GameState.equipped_tool_tier
 
 	for child: Node in _right_hand_socket.get_children():
 		child.queue_free()
@@ -632,7 +639,7 @@ func _sync_third_person_tool() -> void:
 	holder.name = "ThirdPersonToolHolder"
 	_right_hand_socket.add_child(holder)
 
-	match GameState.tool_tier:
+	match GameState.equipped_tool_tier:
 		1:
 			holder.basis = Basis(Vector3.RIGHT, deg_to_rad(100.0)) * Basis(Vector3.UP, PI)
 			holder.scale = Vector3.ONE * 0.82

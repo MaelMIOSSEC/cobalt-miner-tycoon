@@ -8,6 +8,7 @@ extends Node3D
 const MINING_ROBOT_SCENE: PackedScene = preload("res://scenes/entities/mining_robot.tscn")
 const AUTOMATION_MANAGER_SCRIPT: Script = preload("res://scripts/systems/automation_manager.gd")
 const BUILD_PLACEMENT_SCRIPT: Script = preload("res://scripts/systems/build_placement_controller.gd")
+const CONFIRM_QUIT_MODAL_SCRIPT: Script = preload("res://scripts/ui/confirm_quit_modal.gd")
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun_light: DirectionalLight3D = $SunLight
@@ -34,6 +35,7 @@ var _current_target_prompt: String = ""
 var _active_robots: Array[MiningRobot] = []
 var _automation_manager: Node3D
 var _build_controller: Node3D
+var _confirm_quit_modal: CanvasLayer
 var _in_main_menu: bool = true
 var _menu_cam_time: float = 0.0
 var _modal_return_target: String = "" # "menu" ou "pause"
@@ -117,10 +119,12 @@ func _ready() -> void:
 	# Connexion HUD & Pause
 	hud.resume_requested.connect(_on_resume_requested)
 	hud.recall_requested.connect(_perform_emergency_recall)
+	hud.shop_requested.connect(_open_delivery_terminal)
 	hud.stats_requested.connect(func() -> void: _open_shared_modal(stats_modal, "pause"))
 	hud.settings_requested.connect(func() -> void: _open_shared_modal(settings_modal, "pause"))
 	hud.how_to_play_requested.connect(func() -> void: _open_shared_modal(how_to_play_modal, "pause"))
 	hud.main_menu_requested.connect(_enter_main_menu)
+	hud.quit_requested.connect(_on_quit_requested)
 
 	# Connexion Écran d'accueil & modales partagées
 	main_menu.play_requested.connect(_start_or_resume_from_menu)
@@ -133,6 +137,12 @@ func _ready() -> void:
 	stats_modal.closed.connect(_on_shared_modal_closed)
 	settings_modal.closed.connect(_on_shared_modal_closed)
 	how_to_play_modal.closed.connect(_on_shared_modal_closed)
+
+	_confirm_quit_modal = CONFIRM_QUIT_MODAL_SCRIPT.new() as CanvasLayer
+	_confirm_quit_modal.name = "ConfirmQuitModal"
+	add_child(_confirm_quit_modal)
+	_confirm_quit_modal.connect("confirmed", _on_quit_confirmed)
+	_confirm_quit_modal.connect("cancelled", _on_quit_cancelled)
 
 	# Démarre proprement sur l'écran d'accueil face à la Trémie Murale et au mineur
 	_update_menu_camera(0.0)
@@ -163,6 +173,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and jailer_chute.is_player_in_zone and player.is_mouse_captured():
 		jailer_chute.interact()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode == KEY_TAB and player.is_mouse_captured():
+			_open_delivery_terminal()
+			get_viewport().set_input_as_handled()
 
 
 func _update_menu_camera(delta: float) -> void:
@@ -273,7 +288,26 @@ func _on_shared_modal_closed() -> void:
 
 
 func _on_quit_requested() -> void:
+	if _in_main_menu:
+		main_menu.set_input_locked(true)
+	else:
+		player.is_ui_open = true
+	if is_instance_valid(_confirm_quit_modal):
+		_confirm_quit_modal.call("open_modal")
+	else:
+		get_tree().quit()
+
+
+func _on_quit_confirmed() -> void:
 	get_tree().quit()
+
+
+func _on_quit_cancelled() -> void:
+	if _in_main_menu:
+		main_menu.set_input_locked(false)
+	else:
+		player.is_ui_open = false
+		hud.set_pause_visible(true)
 
 
 func _apply_graphics_to_world() -> void:
@@ -307,7 +341,7 @@ func _perform_emergency_recall() -> void:
 	hud.set_pause_visible(false)
 	player.set_mouse_captured(true)
 	if lost_value > 0:
-		hud.show_feedback("Rappel d'urgence : retour devant le sas (sac vidé : -$%d)" % lost_value, true, 3.2)
+		hud.show_feedback("Rappel d'urgence : retour devant le sas (sac vidé : -%s)" % UIStyle.format_money(lost_value), true, 3.2)
 	else:
 		hud.show_feedback("Rappel d'urgence : retour devant la trémie des geôliers !", false, 2.5)
 
@@ -415,7 +449,7 @@ func _on_robot_sale_credited(robot_id: int, items_sold: int, earned_value: int) 
 	if _in_main_menu:
 		return
 	hud.show_feedback(
-		"Robot #%d : %d minerais livrés à la trémie (+$%d) !" % [robot_id + 1, items_sold, earned_value],
+		"Robot #%d : %d minerais livrés à la trémie (+%s) !" % [robot_id + 1, items_sold, UIStyle.format_money(earned_value)],
 		false,
 		2.6
 	)
